@@ -1,11 +1,17 @@
 ---
-pretty_name: GLM-Tang CAGI variant effects
+pretty_name: "GLM-Tang Task 3: CAGI Regulatory Variant Effects"
 license: other
 tags:
 - biology
 - genomics
-- variant-effect
-- mpra
+- dna
+- regulatory-genomics
+- variant-effect-prediction
+- massively-parallel-reporter-assay
+- zero-shot
+- benchmark
+- hg19
+- hg38
 - parquet
 configs:
 - config_name: paper-230
@@ -34,16 +40,139 @@ configs:
     path: all-5994.parquet
 ---
 
-# GLM-Tang CAGI variant effects
+# GLM-Tang Task 3: CAGI Regulatory Variant Effects
 
-The default `paper-230` configuration contains the 5,056 LDLR, SORT1, F9,
-and PKLR variants evaluated in the paper, using exact 230-nt hg19 benchmark
-inputs. The `all-*` configurations retain all 18,442 valid variants at every
-window length used by the released model notebooks.
+This dataset packages the saturation-mutagenesis MPRA variants used for
+Task 3 of Tang et al. The task is zero-shot variant-effect prediction:
+compare a reference sequence with a matched single-nucleotide alternate
+sequence and test whether the model score tracks the measured regulatory
+effect.
 
-`sequence` and `alt_sequence` are exact hg19 benchmark inputs.
-`hg38_sequence` and `hg38_alt_sequence` are explicit derived annotations.
-The variant is at `variant_index`.
+## Choosing a configuration
 
-See the release manifest for processing provenance, hashes, and schemas.
+| Config | Rows | Sequence length | Intended use |
+|---|---:|---:|---|
+| `paper-230` | 5,056 | 230 nt | Official LDLR/SORT1/F9/PKLR paper subset. |
+| `all-230` | 18,442 | 230 nt | All valid released variants at the paper context length. |
+| `all-512` | 18,442 | 512 nt | GPN model input. |
+| `all-998` | 18,442 | 998 nt | DNABERT2 and HyenaDNA model input. |
+| `all-4096` | 18,442 | 4,096 nt | Sei model input and notebook-compatible one-hot output. |
+| `all-5994` | 18,442 | 5,994 nt | Nucleotide Transformer model input. |
+
+Use `paper-230` for the paper-level benchmark unless reproducing a specific
+released model notebook that requires another sequence length.
+
+## Loading
+
+```python
+from datasets import load_dataset
+
+paper = load_dataset(
+    "Taykhoom/cagi-variant-effect-glm-tang",
+    "paper-230",
+    split="test",
+)
+
+nt_context = load_dataset(
+    "Taykhoom/cagi-variant-effect-glm-tang",
+    "all-5994",
+    split="test",
+)
+```
+
+## Official evaluation subset
+
+The `paper-230` configuration contains:
+
+| Element | Cell line | Rows |
+|---|---|---:|
+| `LDLR` | HepG2 | 955 |
+| `SORT1` | HepG2 | 1,788 |
+| `F9` | HepG2 | 904 |
+| `PKLR` | K562 | 1,409 |
+| **Total** |  | **5,056** |
+
+Compute Pearson correlation separately for each element. The paper summarizes
+HepG2 using the mean correlation across LDLR, SORT1, and F9.
+
+The released notebooks differ in whether a model score is signed or converted
+to an absolute magnitude. Follow the scoring convention for the model being
+reproduced; the dataset does not silently modify the signed experimental
+`label`.
+
+## Sequence and allele contract
+
+`sequence` and `alt_sequence` are exact GRCh37/hg19 benchmark inputs.
+
+- They differ at exactly `variant_index`.
+- `variant_index = window_length // 2 - 1`.
+- `source_pos` is one-based.
+- `source_start`/`source_end` are zero-based, half-open sequence-window
+  coordinates.
+- `source_ref` and `source_alt` use forward-genome hg19 orientation.
+
+The explicit hg38 derivative is stored separately:
+
+- `hg38_sequence`
+- `hg38_alt_sequence`
+- `chrom`, `start`, `end`, `pos`, `ref`, `alt`, `strand`
+
+No model should substitute the hg38 fields when reproducing Tang's original
+benchmark input.
+
+## Columns
+
+| Column group | Description |
+|---|---|
+| `split`, `sequence`, `label`, `example_id`, `alt_sequence` | Test-only benchmark input pair, signed experimental effect, and stable variant/experiment ID. |
+| `source_index`, `window_length`, `variant_index` | Deterministic archive-order row, sequence length, and focal index. |
+| `regulator`, `source_set`, `cell_line`, `evaluation_included` | Element, challenge/release source, assay cell line, and official-subset flag. |
+| `confidence` | Source confidence score in `[0, 1]`. |
+| `source_chrom`, `source_start`, `source_end`, `source_pos` | GRCh37/hg19 chromosome, window, and one-based variant position. |
+| `source_ref`, `source_alt`, `source_strand`, `source_genome_build` | Original hg19 alleles, plus strand, and build. |
+| `chrom`, `start`, `end`, `pos`, `ref`, `alt`, `strand`, `genome_build` | GRCh38 locus, sequence window, one-based position, and normalized alleles. |
+| `liftover_unique`, `liftover_strand`, `allele_transformation` | Liftover confidence/orientation and any allele reverse complementation. |
+| `hg38_sequence`, `hg38_alt_sequence` | Derived GRCh38 reference/alternate sequence pair at the same context length. |
+| `sequence_matches_hg38` | Whether the exact hg19 benchmark sequence equals the derived hg38 sequence. |
+
+## Processing decisions
+
+The source TSV positions are one-based GRCh37/hg19 coordinates. The released
+notebook validates the reference base in a 4,096 nt context and retains 18,442
+of 18,463 rows. This release applies that same valid-row set to every model
+context length.
+
+All retained variants lift uniquely to hg38. In the all-loci configs, 1,773
+MSMB rows cross a reverse-strand chain and have hg38 alleles reverse
+complemented. None of the 5,056 official paper rows require that
+transformation.
+
+The original notebook iterates over an unsorted filesystem directory, so its
+historical global row order is not recoverable. This release pins Tang archive
+member order and stable `example_id` values.
+
+## Processing and verification
+
+The input TSV checks, exact model-length extraction, one-hot reconstruction,
+liftover validation, target verification, and release hashes are available at:
+
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/cagi-variant-effect
+
+## Sources and citation
+
+Tang, Z. et al. *Genome Biology* 26, 203 (2025).
+https://doi.org/10.1186/s13059-025-03674-8
+
+Kircher, M. et al. *Saturation mutagenesis of twenty disease-associated
+regulatory elements at single base-pair resolution*. Nature Communications
+10, 3583 (2019).
+https://doi.org/10.1038/s41467-019-11526-w
+
+Source accession: GEO GSE126550.
+
+## License
+
+The Tang archive is CC BY 4.0. GEO and the Kircher portal do not attach a
+separate Creative Commons license to all underlying assay files. Users must
+retain source attribution and follow the original data terms.
 

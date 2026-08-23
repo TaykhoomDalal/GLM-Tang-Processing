@@ -34,11 +34,10 @@ eclip-seq/
 
 Each task owns its processor, documentation, model-ready Parquet, and Hugging
 Face card template. Shared download, verification, orchestration, and release
-packaging stay under `scripts/`. This deliberately small root file set is the
-repository contract; task-specific limitations live with their task rather
-than in additional cross-cutting sidecars.
+packaging stay under `scripts/`. Task-specific limitations live with their
+task rather than in additional cross-cutting sidecars.
 
-## Processing and release contract
+## Data conventions
 
 - `sequence` is the exact benchmark input, never a silent assembly-normalized
   replacement.
@@ -58,16 +57,9 @@ than in additional cross-cutting sidecars.
 - Every departure from first-principles reconstruction or a paper description
   is explicit in the relevant task README.
 
-The complete target transforms, metrics, tissue order, masks, selectors,
-grouping/leakage IDs, and CAGI configurations live with each task/config in
-[manifest.json](manifest.json). Processors, verification, and HF
-release packaging consume that single machine-readable source directly.
-
-The shared reproducibility files are `environment.yml`, the audited platform
-lock, and [manifest.json](manifest.json), whose `sources`, `outputs`, and
-`contracts` sections are the sole source of truth. `requirements-lock.txt` exists
-only because `environment.yml` installs `pyfaidx` through pip. No additional
-contract, release, schema, or checksum manifest is created for symmetry.
+Target transforms, metrics, tissue order, masks, selectors, grouping IDs, and
+CAGI configurations are documented in the task READMEs and checked
+automatically by the repository verifier.
 
 ## Outputs
 
@@ -83,9 +75,8 @@ eclip-seq/data.parquet
 
 Downloaded and generated datasets are gitignored. Their expected hashes,
 sizes, row counts, and Arrow/HDF5 schemas are pinned in
-[manifest.json](manifest.json) under `outputs`.
-All downloaded/decompressed source checksums are pinned in
-[manifest.json](manifest.json) under `sources`.
+[manifest.json](manifest.json), which is consumed by the download and
+verification scripts.
 
 ## Pinned sources
 

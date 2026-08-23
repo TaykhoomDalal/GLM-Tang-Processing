@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+from pathlib import Path
+
+from pyfaidx import Fasta
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECKSUMS = json.loads((ROOT / "source_checksums.json").read_text())
+DOWNLOADS = {
+    "reference_data/benchmark-data.tar.gz": (
+        "https://zenodo.org/api/records/11583224/files/data.tar.gz/content"
+    ),
+    "reference_data/hg19.fa.gz": (
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/bigZips/hg19.fa.gz"
+    ),
+    "reference_data/hg38.fa.gz": (
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz"
+    ),
+    "reference_data/hg19ToHg38.over.chain.gz": (
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/"
+        "hg19ToHg38.over.chain.gz"
+    ),
+    "lenti-mpra/raw_data/Table S3 - large-scale lib design.xlsx": (
+        "https://zenodo.org/api/records/10558183/files/"
+        "Table%20S3%20-%20large-scale%20lib%20design.xlsx/content"
+    ),
+    "lenti-mpra/raw_data/Table S6 - folds and performance.xlsx": (
+        "https://zenodo.org/api/records/10558183/files/"
+        "Table%20S6%20-%20folds%20and%20performance.xlsx/content"
+    ),
+    "chip-seq/raw_data/gradient_correction.zip": (
+        "https://zenodo.org/api/records/7011631/files/"
+        "gradient_correction.zip/content"
+    ),
+    "chip-seq/raw_data/Majdandzic_Table_S1.pdf": (
+        "https://static-content.springer.com/esm/"
+        "art%3A10.1186%2Fs13059-023-02956-3/"
+        "MediaObjects/13059_2023_2956_MOESM1_ESM.pdf"
+    ),
+    "alternative-splicing/raw_data/gtex_psi.csv.gz": (
+        "https://raw.githubusercontent.com/gagneurlab/mtsplice/"
+        "8cef8d202cee5d864786bf5a7610ce8527c6e3cc/data/gtex_psi.csv.gz"
+    ),
+    "insert-seq/raw_data/GSE178230_HV20220110_normalized_WTscreens.txt.gz": (
+        "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE178nnn/GSE178230/suppl/"
+        "GSE178230_HV20220110_normalized_WTscreens.txt.gz"
+    ),
+    "insert-seq/raw_data/GSE178230_sequence_inread_full.fa.gz": (
+        "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE178nnn/GSE178230/suppl/"
+        "GSE178230_sequence_inread_full.fa.gz"
+    ),
+    "insert-seq/raw_data/"
+    "GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz": (
+        "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE178nnn/GSE178230/suppl/"
+        "GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz"
+    ),
+}
+CAGI_FILES = {
+    "GSM3604135": "F9",
+    "GSM3604144": "LDLR",
+    "GSM3604148": "PKLR",
+    "GSM3604152": "SORT1",
+}
+ARCHIVE_PREFIXES = {
+    "data/lenti_MPRA/": ROOT / "lenti-mpra/input_data",
+    "data/chip/": ROOT / "chip-seq/input_data",
+    "data/CAGI/raw/": ROOT / "cagi-variant-effect/input_data/raw",
+    "data/alternative_splicing/": ROOT / "alternative-splicing/input_data",
+    "data/RNAenlong/": ROOT / "insert-seq/input_data",
+    "data/eclip/": ROOT / "eclip-seq/input_data",
+}
+
+
+def download(url: str, path: Path, accept: str | None = None) -> None:
+    if path.exists() and checksum_matches(path):
+        return
+    path.unlink(missing_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    headers = {"User-Agent": "GLM-Tang-Processing/1.0"}
+    if accept:
+        headers["Accept"] = accept
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request) as source, temporary.open("wb") as target:
+        shutil.copyfileobj(source, target)
+    temporary.replace(path)
+    if not checksum_matches(path):
+        path.unlink(missing_ok=True)
+        raise RuntimeError(f"downloaded checksum mismatch: {path}")
+
+
+def checksum_matches(path: Path) -> bool:
+    relative = path.relative_to(ROOT).as_posix()
+    expected = CHECKSUMS.get(relative)
+    if expected is None:
+        return path.exists()
+    digest = hashlib.new(expected["algorithm"])
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest() == expected["digest"]
+
+
+def decompress(source: Path, target: Path) -> None:
+    if target.exists() and checksum_matches(target):
+        return
+    target.unlink(missing_ok=True)
+    temporary = target.with_suffix(target.suffix + ".tmp")
+    with gzip.open(source, "rb") as compressed, temporary.open("wb") as output:
+        shutil.copyfileobj(compressed, output)
+    temporary.replace(target)
+    if not checksum_matches(target):
+        target.unlink(missing_ok=True)
+        raise RuntimeError(f"decompressed checksum mismatch: {target}")
+
+
+def extract_benchmark_inputs(archive_path: Path) -> None:
+    with tarfile.open(archive_path, "r:gz") as archive:
+        for member in archive:
+            name = member.name.removeprefix("./")
+            if not member.isfile() or name.endswith("/.DS_Store"):
+                continue
+            for prefix, local_root in ARCHIVE_PREFIXES.items():
+                if not name.startswith(prefix):
+                    continue
+                target = local_root / name.removeprefix(prefix)
+                resolved_root = local_root.resolve()
+                resolved_target = target.resolve()
+                if not resolved_target.is_relative_to(resolved_root):
+                    raise RuntimeError(f"unsafe archive member: {name}")
+                if target.exists():
+                    break
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = archive.extractfile(member)
+                if source is None:
+                    raise RuntimeError(f"cannot read archive member: {name}")
+                temporary = target.with_suffix(target.suffix + ".tmp")
+                with temporary.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+                temporary.replace(target)
+                break
+
+
+def download_cagi() -> None:
+    root = ROOT / "cagi-variant-effect/raw_data"
+    for accession, element in CAGI_FILES.items():
+        directory = f"{accession[:7]}nnn"
+        base = (
+            "https://ftp.ncbi.nlm.nih.gov/geo/samples/"
+            f"{directory}/{accession}/suppl"
+        )
+        for suffix in ("fa.gz", "variants.txt.gz"):
+            filename = f"{accession}_{element}.{suffix}"
+            download(f"{base}/{filename}", root / filename)
+
+
+def download_chip_beds() -> None:
+    manifest = json.loads((ROOT / "chip-seq/source_files.json").read_text())
+    records = list(manifest["positive_files"].values()) + [
+        manifest["negative_file"]
+    ]
+    for record in records:
+        accession = record["file"]
+        download(
+            f"https://www.encodeproject.org/files/{accession}/"
+            f"@@download/{accession}.bed.gz",
+            ROOT / f"chip-seq/raw_data/encode/{accession}.bed.gz",
+        )
+
+
+def main() -> None:
+    for relative, url in DOWNLOADS.items():
+        download(url, ROOT / relative)
+    download_cagi()
+    download_chip_beds()
+    extract_benchmark_inputs(ROOT / "reference_data/benchmark-data.tar.gz")
+    for name in ("hg19", "hg38"):
+        fasta = ROOT / f"reference_data/{name}.fa"
+        decompress(fasta.with_suffix(".fa.gz"), fasta)
+        Fasta(str(fasta))
+    decompress(
+        ROOT / "reference_data/hg19ToHg38.over.chain.gz",
+        ROOT / "reference_data/hg19ToHg38.over.chain",
+    )
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/verify_sources.py")],
+        check=True,
+    )
+    print("downloaded task inputs and reference data")
+
+
+if __name__ == "__main__":
+    main()

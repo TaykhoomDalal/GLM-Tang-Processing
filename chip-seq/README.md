@@ -1,0 +1,41 @@
+# Task 2: GM12878 ChIP-seq binding
+
+Ten separate binary tasks predict whether an exact 200-nt sequence is centered
+on a factor-specific ChIP-seq peak or a GM12878 DNase hotspot negative.
+
+## Published source files
+
+`source_files.json` pins the ten factor peak files from Majdandzic
+Supplementary Table S1 and DNase file `ENCFF235KUD`. Every one of the 187,308
+positive and 187,308 negative rows matches at least one exact source-BED
+candidate.
+
+The selected source locus is recorded with its accession, BED line, original
+peak interval, candidate count, and uniqueness. All candidates are retained in
+`processed_data/coordinate_recovery/source_candidates.parquet`.
+
+## hg38 annotation
+
+The exact archived benchmark input always remains `sequence`. Its selected
+hg19 source center is lifted at strict `minMatch=0.95`; the resulting
+200-nt derivative is nullable `hg38_sequence`.
+
+- 374,586 rows have a strict unique center liftover.
+- 30 rows remain unresolved and have null hg38 fields.
+- `split_leakage` marks 272 rows in duplicate sequence groups spanning splits.
+
+No relaxed or genome-wide fallback is used to replace benchmark inputs.
+
+## Output
+
+`data.parquet` contains source provenance, strict center-liftover metadata,
+nullable hg38 sequence comparison fields, and stable example/group IDs.
+Exact columns/types are pinned in `../output_manifest.json`.
+
+## Sources and license
+
+- Majdandzic et al., <https://doi.org/10.1186/s13059-023-02956-3>
+- GradientCorrection Zenodo 7011631, CC BY 4.0
+- Tang archive 11583224, CC BY 4.0
+- ENCODE data-use and attribution policy
+

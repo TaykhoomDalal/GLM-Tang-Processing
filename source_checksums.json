@@ -1,0 +1,146 @@
+{
+  "reference_data/benchmark-data.tar.gz": {
+    "algorithm": "md5",
+    "digest": "d638cc27d988f2fbdb94851262e22ccd"
+  },
+  "reference_data/hg19.fa.gz": {
+    "algorithm": "md5",
+    "digest": "806c02398f5ac5da8ffd6da2d1d5d1a9"
+  },
+  "reference_data/hg19.fa": {
+    "algorithm": "sha256",
+    "digest": "92b96d16b307d824f3b6b9dc63feb237a75226f82ca2166d51ecec039bee4449"
+  },
+  "reference_data/hg19.fa.fai": {
+    "algorithm": "sha256",
+    "digest": "63689f241ff7c9e8364142f4b519dcd6d208e51d85f1ce5e906dff9c10358491"
+  },
+  "reference_data/hg38.fa.gz": {
+    "algorithm": "md5",
+    "digest": "1c9dcaddfa41027f17cd8f7a82c7293b"
+  },
+  "reference_data/hg38.fa": {
+    "algorithm": "sha256",
+    "digest": "5be01555d98347fdb3714dc84c6f77c9d8bc774adcf32c6f7a8fa06f5baf5e51"
+  },
+  "reference_data/hg38.fa.fai": {
+    "algorithm": "sha256",
+    "digest": "3b425de206296a5c8053023fa5ca61da43cfe78c1737c12e58c83367c7e83c21"
+  },
+  "reference_data/hg19ToHg38.over.chain.gz": {
+    "algorithm": "md5",
+    "digest": "35887f73fe5e2231656504d1f6430900"
+  },
+  "reference_data/hg19ToHg38.over.chain": {
+    "algorithm": "sha256",
+    "digest": "a073d8914233b5542d29761ab8ec4b3815052b13964919c12a1efb2e311fbf39"
+  },
+  "lenti-mpra/raw_data/Table S3 - large-scale lib design.xlsx": {
+    "algorithm": "md5",
+    "digest": "513cb7678f4ae31634e501c6bcd10474"
+  },
+  "lenti-mpra/raw_data/Table S6 - folds and performance.xlsx": {
+    "algorithm": "md5",
+    "digest": "cf9fdf589d60f1d85244e9cd06aa8ae2"
+  },
+  "chip-seq/raw_data/gradient_correction.zip": {
+    "algorithm": "md5",
+    "digest": "dee49db53a610b52cc55d449d1bb51a9"
+  },
+  "chip-seq/raw_data/Majdandzic_Table_S1.pdf": {
+    "algorithm": "sha256",
+    "digest": "c3b970c046c559ecfca3608c826f1807e39cc68254dcbacfa8107596dd499108"
+  },
+  "chip-seq/raw_data/encode/ENCFF012JXJ.bed.gz": {
+    "algorithm": "md5",
+    "digest": "444df22c98d4fcff23ed0065c0dcd22e"
+  },
+  "chip-seq/raw_data/encode/ENCFF027VZK.bed.gz": {
+    "algorithm": "md5",
+    "digest": "145ef2f15c8164240d4f149dfa7e5c62"
+  },
+  "chip-seq/raw_data/encode/ENCFF083KVY.bed.gz": {
+    "algorithm": "md5",
+    "digest": "951409976105220a24dc6e8cf17d2090"
+  },
+  "chip-seq/raw_data/encode/ENCFF103OOV.bed.gz": {
+    "algorithm": "md5",
+    "digest": "dc50267f97e94c42ba040408571a95a8"
+  },
+  "chip-seq/raw_data/encode/ENCFF116EXQ.bed.gz": {
+    "algorithm": "md5",
+    "digest": "54561d7676f209c4accf47a9d8d8dbda"
+  },
+  "chip-seq/raw_data/encode/ENCFF127GYQ.bed.gz": {
+    "algorithm": "md5",
+    "digest": "0ac1a8c909c53b83c0eab8dd64d2ff69"
+  },
+  "chip-seq/raw_data/encode/ENCFF235KUD.bed.gz": {
+    "algorithm": "md5",
+    "digest": "28aa865e8c5f79d6da2a921defa9db70"
+  },
+  "chip-seq/raw_data/encode/ENCFF556JBS.bed.gz": {
+    "algorithm": "md5",
+    "digest": "8a3f9f934ad6fb0dc377fb2d047121b3"
+  },
+  "chip-seq/raw_data/encode/ENCFF677KJB.bed.gz": {
+    "algorithm": "md5",
+    "digest": "0c909169189fe56ee39c28dcf7ff48fa"
+  },
+  "chip-seq/raw_data/encode/ENCFF710VEH.bed.gz": {
+    "algorithm": "md5",
+    "digest": "cc13297e7415d8e276f3516031835828"
+  },
+  "chip-seq/raw_data/encode/ENCFF909FRA.bed.gz": {
+    "algorithm": "md5",
+    "digest": "61fffb75b6f30e6189a0319942b70dab"
+  },
+  "cagi-variant-effect/raw_data/GSM3604135_F9.fa.gz": {
+    "algorithm": "sha256",
+    "digest": "3fd69407a3de10d9dcc8db907a7fbf3568cab7a20677960c901312682c1d3622"
+  },
+  "cagi-variant-effect/raw_data/GSM3604135_F9.variants.txt.gz": {
+    "algorithm": "sha256",
+    "digest": "c83a9f77496ef2e8b82f90c3839c601f817030ddec8e68343a0b79662e6721bc"
+  },
+  "cagi-variant-effect/raw_data/GSM3604144_LDLR.fa.gz": {
+    "algorithm": "sha256",
+    "digest": "dc604214b26fe504504a78709910935a83a16abf77837133402e0d6f56ecc59a"
+  },
+  "cagi-variant-effect/raw_data/GSM3604144_LDLR.variants.txt.gz": {
+    "algorithm": "sha256",
+    "digest": "1d9bc6899bd81f88e2d26c694bd9ac4c935be465c8d8e86ac238234ac3fe68a8"
+  },
+  "cagi-variant-effect/raw_data/GSM3604148_PKLR.fa.gz": {
+    "algorithm": "sha256",
+    "digest": "d247eb50d34e39074d1e7b729e46887c1676bee7eb37a761eadeafd424ce83ab"
+  },
+  "cagi-variant-effect/raw_data/GSM3604148_PKLR.variants.txt.gz": {
+    "algorithm": "sha256",
+    "digest": "bbc12a5888b0c89a5040de17c6b378e8c6bccdf800d874807affb9cb370625a5"
+  },
+  "cagi-variant-effect/raw_data/GSM3604152_SORT1.fa.gz": {
+    "algorithm": "sha256",
+    "digest": "20457657f5ca33f7bb4c6f209842ab5739f29651e69080ed0e5ef039a8800ddc"
+  },
+  "cagi-variant-effect/raw_data/GSM3604152_SORT1.variants.txt.gz": {
+    "algorithm": "sha256",
+    "digest": "8e895b8e210cd0c14cdc865cf03041fa1dde776cf3df19e7a9bc48d1de80d727"
+  },
+  "alternative-splicing/raw_data/gtex_psi.csv.gz": {
+    "algorithm": "sha256",
+    "digest": "a289fa634e0f4cdf3d5f74a9348394c43dc0b9f76683c9500b0f580e982e174f"
+  },
+  "insert-seq/raw_data/GSE178230_HV20220110_normalized_WTscreens.txt.gz": {
+    "algorithm": "sha256",
+    "digest": "795a0922ea051469ee478dd4e4966a9c67b67d23fe3fe553fe492776828456a9"
+  },
+  "insert-seq/raw_data/GSE178230_sequence_inread_full.fa.gz": {
+    "algorithm": "sha256",
+    "digest": "e6b4f5509f6dcd8dbf44c08a17e9f17fca1df096e9e9592fbb88b26bb7bd0301"
+  },
+  "insert-seq/raw_data/GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz": {
+    "algorithm": "sha256",
+    "digest": "d0871d2a7076d6a8cf1ee5b1f60fc0abc269c79ac0565914d7618dbda92d4cad"
+  }
+}

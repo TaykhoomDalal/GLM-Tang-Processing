@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+
+# Downloaded references and task inputs
+reference_data/*.fa
+reference_data/*.fa.gz
+reference_data/*.fai
+reference_data/*.tar.gz
+reference_data/*.chain
+reference_data/*.chain.gz
+**/raw_data/
+**/input_data/
+
+# Generated benchmark artifacts
+**/processed_data/
+*.h5
+*.hdf5
+*.parquet
+*.bed
+*.fa
+*.csv

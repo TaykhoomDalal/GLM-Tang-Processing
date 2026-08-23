@@ -1,0 +1,17 @@
+name: glm-tang-processing
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.12.13
+  - minimap2=2.31
+  - ucsc-liftover=482
+  - openpyxl=3.1.5
+  - h5py=3.16.0
+  - numpy=2.5.1
+  - pandas=3.0.5
+  - pyarrow=25.0.0
+  - pip
+  - pip:
+      - pyfaidx==0.9.0.4

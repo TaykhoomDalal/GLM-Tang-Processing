@@ -1,0 +1,60 @@
+{
+  "assembly": "hg19",
+  "positive_files": {
+    "ATF2": {
+      "experiment": "ENCSR961PPA",
+      "file": "ENCFF127GYQ",
+      "md5": "0ac1a8c909c53b83c0eab8dd64d2ff69"
+    },
+    "Arid3": {
+      "experiment": "ENCSR778UBR",
+      "file": "ENCFF027VZK",
+      "md5": "145ef2f15c8164240d4f149dfa7e5c62"
+    },
+    "BACH1": {
+      "experiment": "ENCSR636MKU",
+      "file": "ENCFF012JXJ",
+      "md5": "444df22c98d4fcff23ed0065c0dcd22e"
+    },
+    "CTCF": {
+      "experiment": "ENCSR000DZN",
+      "file": "ENCFF710VEH",
+      "md5": "cc13297e7415d8e276f3516031835828"
+    },
+    "ELK1": {
+      "experiment": "ENCSR000DZB",
+      "file": "ENCFF556JBS",
+      "md5": "8a3f9f934ad6fb0dc377fb2d047121b3"
+    },
+    "GABPA": {
+      "experiment": "ENCSR331HPA",
+      "file": "ENCFF116EXQ",
+      "md5": "54561d7676f209c4accf47a9d8d8dbda"
+    },
+    "MAX": {
+      "experiment": "ENCSR000DZF",
+      "file": "ENCFF083KVY",
+      "md5": "951409976105220a24dc6e8cf17d2090"
+    },
+    "REST": {
+      "experiment": "ENCSR000BQS",
+      "file": "ENCFF677KJB",
+      "md5": "0c909169189fe56ee39c28dcf7ff48fa"
+    },
+    "SRF": {
+      "experiment": "ENCSR041XML",
+      "file": "ENCFF909FRA",
+      "md5": "61fffb75b6f30e6189a0319942b70dab"
+    },
+    "ZNF24": {
+      "experiment": "ENCSR072PWP",
+      "file": "ENCFF103OOV",
+      "md5": "dc50267f97e94c42ba040408571a95a8"
+    }
+  },
+  "negative_file": {
+    "experiment": "ENCSR000EMT",
+    "file": "ENCFF235KUD",
+    "md5": "28aa865e8c5f79d6da2a921defa9db70"
+  }
+}

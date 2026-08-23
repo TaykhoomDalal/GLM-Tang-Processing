@@ -11,8 +11,8 @@ import pandas as pd
 from pyfaidx import Fasta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import assert_h5_equal, copy_exact, onehot_to_sequences
-from coordinate_mapping import exact_coordinates, extract_sequence
+from scripts.common import assert_h5_equal, copy_exact, onehot_to_sequences
+from scripts.coordinate_mapping import exact_coordinates, extract_sequence
 
 
 SPLITS = {"train": "train", "valid": "val", "test": "test"}

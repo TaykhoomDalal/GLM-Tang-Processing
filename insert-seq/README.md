@@ -13,7 +13,7 @@ table after exact float32 conversion:
 
 `label` is `log1p(totalRNA_average)`, matching the released training and
 evaluation code. Raw total RNA and the two auxiliary targets are explicitly
-namespaced and excluded from features by `../task_contracts.json`.
+namespaced and excluded from features by `../manifest.json`.
 
 The public source contains 16,461 rows, while the archive retains 11,417.
 The source-row selection and 80/10/10 split seed were not released, so row
@@ -26,4 +26,3 @@ These are synthetic inserts and intentionally have no genomic coordinates.
 - Vlaming et al., <https://doi.org/10.1038/s41594-022-00785-9>
 - GEO GSE178230
 - Tang archive 11583224, CC BY 4.0
-

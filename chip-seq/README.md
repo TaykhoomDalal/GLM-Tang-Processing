@@ -13,6 +13,11 @@ candidate.
 The selected source locus is recorded with its accession, BED line, original
 peak interval, candidate count, and uniqueness. All candidates are retained in
 `processed_data/coordinate_recovery/source_candidates.parquet`.
+There are 565 rows with multiple published source-BED candidates.
+
+The historical peak-overlap, negative-downsampling, and split seeds were not
+released. Membership and partitioning therefore remain archive-exact rather
+than reconstructed from an invented seed.
 
 ## hg38 annotation
 
@@ -22,6 +27,8 @@ hg19 source center is lifted at strict `minMatch=0.95`; the resulting
 
 - 374,586 rows have a strict unique center liftover.
 - 30 rows remain unresolved and have null hg38 fields.
+- 1,374 mapped benchmark sequences differ from the hg38 derivative, totaling
+  3,743 edit operations with a maximum row distance of 50.
 - `split_leakage` marks 272 rows in duplicate sequence groups spanning splits.
 
 No relaxed or genome-wide fallback is used to replace benchmark inputs.
@@ -30,7 +37,7 @@ No relaxed or genome-wide fallback is used to replace benchmark inputs.
 
 `data.parquet` contains source provenance, strict center-liftover metadata,
 nullable hg38 sequence comparison fields, and stable example/group IDs.
-Exact columns/types are pinned in `../output_manifest.json`.
+Exact columns/types are pinned under `outputs` in `../manifest.json`.
 
 ## Sources and license
 
@@ -38,4 +45,3 @@ Exact columns/types are pinned in `../output_manifest.json`.
 - GradientCorrection Zenodo 7011631, CC BY 4.0
 - Tang archive 11583224, CC BY 4.0
 - ENCODE data-use and attribution policy
-

@@ -16,37 +16,58 @@ reproduction.
 ## Repository layout
 
 ```text
+README.md
+LICENSE
+NOTICE.md
+environment.yml
+environment-lock-linux-64.txt
+requirements-lock.txt              # retained because environment.yml uses pip
+manifest.json
+scripts/
 lenti-mpra/
 chip-seq/
 cagi-variant-effect/
 alternative-splicing/
 insert-seq/
 eclip-seq/
-scripts/
-|-- download_data.py
-|-- run_all.sh
-|-- verify_sources.py
-|-- verify_outputs.py
-|-- build_output_manifest.py
-`-- build_hf_release.py
 ```
 
 Each task owns its processor, documentation, model-ready Parquet, and Hugging
 Face card template. Shared download, verification, orchestration, and release
-packaging stay under `scripts/`.
+packaging stay under `scripts/`. This deliberately small root file set is the
+repository contract; task-specific limitations live with their task rather
+than in additional cross-cutting sidecars.
 
-## Model-facing convention
+## Processing and release contract
 
 - `sequence` is the exact benchmark input, never a silent assembly-normalized
   replacement.
-- `label` is the target transformation consumed by the released training code.
-- `example_id` is a stable row identifier.
+- Paired or non-contiguous inputs retain explicit component columns and document
+  any serialized `sequence` layout.
+- `label` is the task-native target transformation consumed by the released
+  training code. Raw and auxiliary targets use explicit names and are excluded
+  from features.
+- `example_id` is a stable row identifier. Strata, leakage groups, and
+  bootstrap units are separate declarations.
 - hg38 derivatives use explicit names such as `hg38_sequence`.
 - `chrom`, `start`, and `end` are zero-based, half-open hg38 coordinates.
 - Source-assembly values use `source_*` names and an explicit build.
+- Generated data are never hand edited. Downloads are checksum validated with
+  explicit timeouts and bounded retries; generated files and HF staging use
+  temporary siblings followed by atomic replacement.
+- Every departure from first-principles reconstruction or a paper description
+  is explicit in the relevant task README.
 
-The complete target transforms, metrics, tissue order, masks, and task configs
-are machine-readable in [task_contracts.json](task_contracts.json).
+The complete target transforms, metrics, tissue order, masks, selectors,
+grouping/leakage IDs, and CAGI configurations live with each task/config in
+[manifest.json](manifest.json). Processors, verification, and HF
+release packaging consume that single machine-readable source directly.
+
+The shared reproducibility files are `environment.yml`, the audited platform
+lock, and [manifest.json](manifest.json), whose `sources`, `outputs`, and
+`contracts` sections are the sole source of truth. `requirements-lock.txt` exists
+only because `environment.yml` installs `pyfaidx` through pip. No additional
+contract, release, schema, or checksum manifest is created for symmetry.
 
 ## Outputs
 
@@ -62,50 +83,134 @@ eclip-seq/data.parquet
 
 Downloaded and generated datasets are gitignored. Their expected hashes,
 sizes, row counts, and Arrow/HDF5 schemas are pinned in
-[output_manifest.json](output_manifest.json).
+[manifest.json](manifest.json) under `outputs`.
+All downloaded/decompressed source checksums are pinned in
+[manifest.json](manifest.json) under `sources`.
+
+## Pinned sources
+
+| Use | Version / URL | Checksum or accession |
+|---|---|---|
+| Tang benchmark inputs | Zenodo [11583224](https://doi.org/10.5281/zenodo.11583224), 2024-06-11 | MD5 `d638cc27d988f2fbdb94851262e22ccd` |
+| hg19 reference | [UCSC hg19](https://hgdownload.soe.ucsc.edu/goldenPath/hg19/bigZips/hg19.fa.gz) | MD5 `806c02398f5ac5da8ffd6da2d1d5d1a9` |
+| hg38 reference | [UCSC hg38](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz) | MD5 `1c9dcaddfa41027f17cd8f7a82c7293b` |
+| hg19-to-hg38 liftover | [UCSC chain](https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz) | MD5 `35887f73fe5e2231656504d1f6430900` |
+| lentiMPRA design | Agarwal et al. Zenodo [10558183](https://doi.org/10.5281/zenodo.10558183), Tables S3/S6 | MD5 `513cb7678f4ae31634e501c6bcd10474`, `cf9fdf589d60f1d85244e9cd06aa8ae2` |
+| ChIP-seq archive | GradientCorrection Zenodo [7011631](https://doi.org/10.5281/zenodo.7011631) | MD5 `dee49db53a610b52cc55d449d1bb51a9` |
+| ChIP-seq peaks | Majdandzic Table S1 and pinned ENCODE BEDs | Accessions and MD5s in `chip-seq/source_files.json` |
+| CAGI assay | GEO [GSE126550](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE126550) | GSM3604135, GSM3604144, GSM3604148, GSM3604152 |
+| ASCOT/MTSplice | [`gagneurlab/mtsplice` commit `8cef8d2`](https://github.com/gagneurlab/mtsplice/tree/8cef8d202cee5d864786bf5a7610ce8527c6e3cc/data) | MD5 `fe3ea1db87a8e1bb41cb0c19f408e68a` |
+| INSERT-seq | GEO [GSE178230](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178230) | Table MD5 `a9dc399698217d6154c9f9a6a8300f13`; FASTA MD5 `3f6665b445e0dc4e42faf58a3b09642c` |
+| eCLIP | [ENCODE K562 eCLIP](https://www.encodeproject.org/) | Historical file manifest unavailable; Tang HDF5 is authoritative |
+
+Tang's archive is CC BY 4.0 and its code is MIT. Task READMEs and
+[NOTICE.md](NOTICE.md) record task-specific terms and attribution.
 
 ## Fresh standalone build
 
-Linux, Bash, Mamba, approximately 25 GB free disk, and enough memory to map
-short sequences against the human reference are required.
+The audited lock targets Linux x86-64 (`linux-64`). A fresh build downloads
+about 4 GB, expands to roughly 18 GB, and should be given at least 35 GB of free
+disk for verified temporary outputs. Allow at least 16 GB RAM (32 GB
+recommended), local SSD/NVMe storage, and 8 or more CPU threads; minimap2 uses
+up to 16 threads.
+
+Approximate Linux workstation timings with local NVMe storage are:
+
+| Step | Typical runtime |
+|---|---:|
+| Create the locked environment | 5–15 minutes |
+| Verify cached sources | 10–20 seconds |
+| Verify all outputs and invariants | 7–10 minutes |
+| Build the ~200 MB HF staging payload, including verification | 8–10 minutes |
+| Complete cached-source `run_all.sh` | 15–30 minutes |
+
+The measured output verifier peaked near 2.5 GB RSS, but 16 GB remains the
+minimum operating assumption for rebuilding minimap2 indexes and task
+intermediates. Initial download time is network dependent.
 
 ```bash
-bash scripts/create_environment.sh
-mamba activate glm-tang-processing
-bash scripts/run_all.sh
+bash scripts/create_environment.sh --locked glm-tang-processing
+bash scripts/run_all.sh glm-tang-processing
 ```
 
-For the exact audited Linux solve:
+For a portable solve from the direct dependency pins rather than the audited
+Linux package URLs:
 
 ```bash
-bash scripts/create_environment.sh --locked
+bash scripts/create_environment.sh glm-tang-processing
 ```
+
+When `--locked` targets an existing name, the script first builds and validates
+a separate candidate prefix, including Python imports plus `minimap2` and
+`liftOver`. Only a validated candidate can replace the existing environment;
+if replacement fails, that candidate is retained and its path is printed.
+Allow temporary disk space for two environment prefixes during this operation.
 
 `run_all.sh` downloads and verifies all pinned inputs, processes every task,
 and verifies all output hashes, schemas, row order, source values, targets,
 coordinates, and sequence invariants.
+
+## Verification and scientific boundaries
+
+```bash
+mamba run --name glm-tang-processing python scripts/verify_sources.py
+mamba run --name glm-tang-processing python scripts/verify_outputs.py
+```
+
+`verify_outputs.py` first checks every processing-owned output hash and complete
+Arrow/HDF5 schema, then independently checks:
+
+| Task | Independent checks |
+|---|---|
+| lentiMPRA | Row/fold order, one-hot inputs, labels, `y_avg`, HDF5 repacking, Table S3 coordinates, and hg38 comparisons |
+| ChIP-seq | HDF5 order/labels, published peak and DNase BED membership, exact hg19 windows, strict center liftover, and hg38 sequences |
+| CAGI | Contract-defined windows, TSV labels/confidence, hg19/hg38 alleles and sequences, official subset, and notebook one-hot arrays |
+| Alternative splicing | Archived order, contract-defined target/mask/evaluator rules, hg38 segment extraction, one-hot arrays, and HDF5 logits |
+| INSERT-seq | Byte-identical HDF5 copy, sequences, assay values, auxiliary targets, and `log1p` label |
+| eCLIP | Byte-identical HDF5 copies, row order, sequences, labels, and selected hg38 coordinate extraction |
+
+Terminology used throughout the task READMEs:
+
+- **Archive-exact:** preserves Tang's processed input, row order, split, and
+  target.
+- **Raw-source reconstruction:** independently derives values from a pinned
+  public source.
+- **Derived annotation:** adds coordinates or an assembly-normalized sequence
+  without replacing the archive-exact input.
+
+Canonical `sequence` values are never replaced by hg38 annotations. The
+quantified impact is:
+
+| Task | Missing hg38 coordinates | Benchmark input versus hg38 derivative | Ambiguity / limitation |
+|---|---:|---:|---|
+| lentiMPRA | 0 | 1,164 / 639,180 differ; 2,040 total core edits | Table S3 locus is author-assigned, not a uniqueness claim |
+| ChIP-seq | 30 / 374,616 | 1,374 mapped rows differ; 3,743 edits, maximum 50 | 565 rows have multiple source-BED candidates |
+| CAGI paper-230 | 0 / 5,056 | 0 differ | All official variants lift uniquely |
+| CAGI all-loci | 0 / 18,442 | 1,773 MSMB rows reverse-complement on hg38 | All variants lift uniquely |
+| Alternative splicing | 0 | 0 differ | ASCOT supplies coordinates |
+| INSERT-seq | Not applicable | Not applicable | Synthetic inserts have no genomic locus |
+| eCLIP | 0 | 0 differ | 3,620 rows have multiple minimap2-reported exact loci; 123 remain preferred-tier ambiguous; counts are not exhaustive enumeration |
 
 ## Hugging Face release
 
 After checking out a committed processing revision:
 
 ```bash
-python scripts/build_hf_release.py \
-  --output /path/to/HF-Datasets/GLM-Tang
+mamba run --name glm-tang-processing python scripts/build_hf_release.py \
+  --output /path/to/disposable-staging/GLM-Tang
 ```
 
 The builder verifies the processing outputs, creates physical
-train/validation/test shards where applicable, copies the curated cards, and
-writes a release manifest containing the processing commit and file hashes.
-It does not push.
+train/validation/test shards where applicable, and copies the curated cards.
+The Hugging Face payload is cards plus Parquet files only: processing manifests
+remain in this repository and no Hugging Face manifest is written. The builder
+uses a fresh exact-allowlist staging tree, atomically replaces the requested
+disposable output root, and does not upload.
 
-## Documentation
-
-- [DATA_SOURCES.md](DATA_SOURCES.md): pinned sources and versions
-- [COLUMN_SCHEMA.md](COLUMN_SCHEMA.md): final Parquet columns
-- [VALUE_MATCH.md](VALUE_MATCH.md): independent verification boundary
-- [HG38_IMPACT.md](HG38_IMPACT.md): quantified assembly normalization impact
-- [REPRODUCTION_ISSUES.md](REPRODUCTION_ISSUES.md): unresolved upstream gaps
+A clean build substitutes the current full commit hash into every card. For
+local validation before committing, pass `--allow-dirty`; those cards retain
+the conspicuous `PROCESSING_RELEASE_COMMIT` placeholder and must not be
+published.
 
 ## Citation and license
 

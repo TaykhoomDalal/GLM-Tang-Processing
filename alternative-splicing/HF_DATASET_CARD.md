@@ -94,6 +94,15 @@ label[tissue] = logit(PSI[tissue]) - target_mean_logit
 vector and is mandatory: 18,791 rows contain at least one missing tissue,
 totaling 321,222 masked target values.
 
+Mask before reducing any training loss; a missing target must never be treated
+as zero:
+
+```python
+target = np.asarray(batch["label"])
+observed = np.asarray(batch["label_mask"], dtype=bool)
+loss = elementwise_loss(prediction[observed], target[observed]).mean()
+```
+
 Absolute PSI logits can be reconstructed as:
 
 ```python
@@ -101,28 +110,80 @@ absolute_logit = label + target_mean_logit
 psi = sigmoid(absolute_logit)
 ```
 
-The released model uses a masked KL-like loss. The released evaluation code
-computes Spearman correlation per tissue on rows where
-`evaluation_included == True`; the paper figure text calls the metric Pearson,
-so users should state explicitly which protocol they follow.
+The released model uses a masked KL-like loss. To reproduce its evaluation,
+iterate over tissues and compute Spearman correlation between prediction and
+`label[tissue]` using only test rows for which both
+`evaluation_included == True` and `label_mask[tissue] == True`. Do not score a
+missing tissue merely because the exon is evaluation eligible. The paper figure
+text calls the metric Pearson, so users should state explicitly which protocol
+they follow.
 
 ## Tissue order
 
-The exact order is pinned in the release manifest and processing task contract:
+The vector uses this complete zero-based order:
 
 ```text
-Retina; RPE/Choroid/Sclera; Subcutaneous Adipose; Visceral Adipose;
-Adrenal; Aorta; Coronary Artery; Tibial Artery; Bladder;
-13 brain regions; Breast; EBV lymphocytes; CML; fibroblasts;
-Ectocervix; Endocervix; Sigmoid Colon; Transverse Colon;
-three Esophagus tissues; Fallopian Tube; two Heart tissues;
-Kidney Cortex; Liver; Lung; Salivary Gland; Skeletal Muscle;
-Tibial Nerve; Ovary; Pancreas; Pituitary; Prostate; two Skin tissues;
-Ileum; Spleen; Stomach; Testis; Thyroid; Uterus; Vagina; Whole Blood
+ 0  Retina - Eye
+ 1  RPE/Choroid/Sclera - Eye
+ 2  Subcutaneous - Adipose
+ 3  Visceral (Omentum) - Adipose
+ 4  Adrenal Gland
+ 5  Aorta - Artery
+ 6  Coronary - Artery
+ 7  Tibial - Artery
+ 8  Bladder
+ 9  Amygdala - Brain
+10  Anterior cingulate - Brain
+11  Caudate nucleus - Brain
+12  Cerebellar Hemisphere - Brain
+13  Cerebellum - Brain
+14  Cortex - Brain
+15  Frontal Cortex - Brain
+16  Hippocampus - Brain
+17  Hypothalamus - Brain
+18  Nucleus accumbens - Brain
+19  Putamen - Brain
+20  Spinal cord (C1) - Brain
+21  Substantia nigra - Brain
+22  Mammary Tissue - Breast
+23  EBV-xform lymphocytes - Cells
+24  Leukemia (CML) - Cells
+25  Xform. fibroblasts - Cells
+26  Ectocervix - Cervix
+27  Endocervix - Cervix
+28  Sigmoid - Colon
+29  Transverse - Colon
+30  Gastroesoph. Junc. - Esophagus
+31  Mucosa - Esophagus
+32  Muscularis - Esophagus
+33  Fallopian Tube
+34  Atrial Appendage - Heart
+35  Left Ventricle - Heart
+36  Cortex - Kidney
+37  Liver
+38  Lung
+39  Minor Salivary Gland
+40  Skeletal - Muscle
+41  Tibial - Nerve
+42  Ovary
+43  Pancreas
+44  Pituitary
+45  Prostate
+46  Not Sun Exposed - Skin
+47  Sun Exposed (Lower leg) - Skin
+48  Ileum - Small Intestine
+49  Spleen
+50  Stomach
+51  Testis
+52  Thyroid
+53  Uterus
+54  Vagina
+55  Whole Blood
 ```
 
-Use the complete names from the processing repository's
-`task_contracts.json` rather than relying on this abbreviated display.
+This card is sufficient to interpret the vectors. The processing contract is
+the machine-readable source for the same order, and verification requires this
+display to match it.
 
 ## Columns
 
@@ -155,9 +216,9 @@ Ensembl identifiers from the historical ASCOT/GTEx snapshot.
 
 The pinned MTSplice source, exact split membership, validation filter,
 sequence extraction, target equations, missing-value masks, and output hashes
-are available at:
+are embedded in the root manifest contract and available at:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/alternative-splicing
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
 
 ## Sources and citation
 
@@ -177,4 +238,3 @@ https://doi.org/10.1186/s13059-021-02273-7
 The MTSplice repository is MIT licensed. This dataset does not assign a new
 license to the historical ASCOT/GTEx measurements. Users must follow the
 applicable ASCOT, GTEx, and source-publication terms.
-

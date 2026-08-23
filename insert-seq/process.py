@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import assert_h5_equal, copy_exact, onehot_to_sequences, write_parquet
+from scripts.common import assert_h5_equal, copy_exact, onehot_to_sequences, write_parquet
 
 
 SPLITS = {"train": "train", "valid": "val", "test": "test"}

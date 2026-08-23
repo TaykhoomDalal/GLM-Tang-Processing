@@ -135,10 +135,10 @@ the original benchmark split.
 ## Processing and verification
 
 The HDF5 checksum verification, exact source-BED matching, strict center
-liftover, candidate sidecar, row-order checks, and output hashes are available
-at:
+liftover, candidate sidecar, row-order checks, and the root manifest
+contract are available at:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/chip-seq
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
 
 ## Sources and citation
 
@@ -154,4 +154,3 @@ https://doi.org/10.1186/s13059-023-02956-3
 
 The Tang and GradientCorrection Zenodo releases are CC BY 4.0. ENCODE data
 retain the ENCODE data-use and attribution requirements.
-

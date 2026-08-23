@@ -26,6 +26,11 @@ official rows require that transformation.
 The notebook's unsorted filesystem order is unavailable. Tang archive-member
 order and stable `example_id` values are pinned instead.
 
+No external final processed HDF5 was released. Verification reconstructs the
+expected rows, targets, alleles, sequences, and 4,096-nt one-hot arrays from
+the immutable TSV inputs and pinned references rather than claiming an
+unavailable external output hash.
+
 ## Evaluation
 
 Compute Pearson correlation separately for LDLR, SORT1, F9, and PKLR.
@@ -37,4 +42,3 @@ the selected scoring protocol must be followed explicitly.
 - Kircher et al., <https://doi.org/10.1038/s41467-019-11526-w>
 - GEO GSE126550
 - Tang archive 11583224, CC BY 4.0
-

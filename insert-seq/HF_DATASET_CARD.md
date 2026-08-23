@@ -123,10 +123,10 @@ table values.
 ## Processing and verification
 
 The HDF5 byte check, GEO sequence matching, exact float32 target conversion,
-target transformation, split-order verification, and release hashes are
-available at:
+target transformation, split-order verification, and the root manifest
+contract are available at:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/insert-seq
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
 
 ## Sources and citation
 
@@ -146,4 +146,3 @@ Source accession: GEO GSE178230.
 The Tang archive is CC BY 4.0. GEO does not attach a standalone Creative
 Commons license to GSE178230; users must retain the accession/publication
 attribution and follow the source terms.
-

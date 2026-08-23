@@ -155,9 +155,10 @@ groups remain split-consistent.
 ## Processing and verification
 
 The pinned inputs, fold repacking, Table S3 reconciliation, exact row-order
-checks, coordinate validation, and release hashes are available at:
+checks, coordinate validation, and the root manifest contract are
+available at:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/lenti-mpra
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
 
 ## Sources and citation
 
@@ -174,4 +175,3 @@ https://doi.org/10.1038/s41586-024-08430-9
 
 The Tang Zenodo archive and Agarwal supplementary release are distributed
 under CC BY 4.0. Cite both publications when using this benchmark.
-

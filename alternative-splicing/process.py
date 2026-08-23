@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import h5py
@@ -11,70 +12,22 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pyfaidx import Fasta
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.common import load_manifest
 
-TISSUES = [
-    "Retina - Eye",
-    "RPE/Choroid/Sclera - Eye",
-    "Subcutaneous - Adipose",
-    "Visceral (Omentum) - Adipose",
-    "Adrenal Gland",
-    "Aorta - Artery",
-    "Coronary - Artery",
-    "Tibial - Artery",
-    "Bladder",
-    "Amygdala - Brain",
-    "Anterior cingulate - Brain",
-    "Caudate nucleus - Brain",
-    "Cerebellar Hemisphere - Brain",
-    "Cerebellum - Brain",
-    "Cortex - Brain",
-    "Frontal Cortex - Brain",
-    "Hippocampus - Brain",
-    "Hypothalamus - Brain",
-    "Nucleus accumbens - Brain",
-    "Putamen - Brain",
-    "Spinal cord (C1) - Brain",
-    "Substantia nigra - Brain",
-    "Mammary Tissue - Breast",
-    "EBV-xform lymphocytes - Cells",
-    "Leukemia (CML) - Cells",
-    "Xform. fibroblasts - Cells",
-    "Ectocervix - Cervix",
-    "Endocervix - Cervix",
-    "Sigmoid - Colon",
-    "Transverse - Colon",
-    "Gastroesoph. Junc. - Esophagus",
-    "Mucosa - Esophagus",
-    "Muscularis - Esophagus",
-    "Fallopian Tube",
-    "Atrial Appendage - Heart",
-    "Left Ventricle - Heart",
-    "Cortex - Kidney",
-    "Liver",
-    "Lung",
-    "Minor Salivary Gland",
-    "Skeletal - Muscle",
-    "Tibial - Nerve",
-    "Ovary",
-    "Pancreas",
-    "Pituitary",
-    "Prostate",
-    "Not Sun Exposed - Skin",
-    "Sun Exposed (Lower leg) - Skin",
-    "Ileum - Small Intestine",
-    "Spleen",
-    "Stomach",
-    "Testis",
-    "Thyroid",
-    "Uterus",
-    "Vagina",
-    "Whole Blood",
-]
+CONTRACT = load_manifest()["contracts"]["tasks"]["alternative-splicing"]
+TISSUES = CONTRACT["tissue_order"]
+TARGET_TRANSFORM = CONTRACT["target_transform"]
+VALIDATION_FILTER = CONTRACT["validation_filter"]
+EVALUATOR = CONTRACT["evaluator"]
+if TARGET_TRANSFORM["kind"] != "psi_logit_deviation_from_mean":
+    raise ValueError("unsupported alternative-splicing target transform")
 BASE_TO_INDEX = {base: index for index, base in enumerate("ACGT")}
 
 
 def logit(values: np.ndarray) -> np.ndarray:
-    clipped = np.clip(values, 1e-5, 1 - 1e-5)
+    epsilon = TARGET_TRANSFORM["clip_epsilon"]
+    clipped = np.clip(values, epsilon, 1 - epsilon)
     return np.log(clipped) - np.log(1 - clipped)
 
 
@@ -126,9 +79,17 @@ def source_splits(raw_path: Path) -> dict[str, pd.DataFrame]:
             cassette["chrom"].isin(["chr1", "chr7", "chr9"])
         ].reset_index(drop=True),
     }
-    valid_psi = splits["valid"][TISSUES].replace(-1, np.nan).to_numpy(float) / 100
+    valid_psi = (
+        splits["valid"][TISSUES]
+        .replace(TARGET_TRANSFORM["missing_value"], np.nan)
+        .to_numpy(float)
+        / TARGET_TRANSFORM["percentage_scale"]
+    )
     # Tang's distributed validation file keeps only tissue-variable exons.
-    splits["valid"] = splits["valid"][np.nanstd(valid_psi, axis=1) > 0.1]
+    splits["valid"] = splits["valid"][
+        np.nanstd(valid_psi, axis=1)
+        > VALIDATION_FILTER["minimum_psi_standard_deviation"]
+    ]
     return splits
 
 
@@ -190,11 +151,11 @@ def main() -> None:
                 args.input_dir / f"gtex_{source_split}_psi.csv", index_col=0
             )
             psi = source[TISSUES].to_numpy(float)
-            psi[psi == -1] = np.nan
+            psi[psi == TARGET_TRANSFORM["missing_value"]] = np.nan
             mean = np.nanmean(psi, axis=1)[:, None]
             if np.mean(mean) > 1:
-                psi /= 100
-                mean /= 100
+                psi /= TARGET_TRANSFORM["percentage_scale"]
+                mean /= TARGET_TRANSFORM["percentage_scale"]
             target = logit(psi)
             mean_logit = logit(mean)
             delta = target - mean_logit
@@ -272,8 +233,15 @@ def main() -> None:
                         "coordinates_source_provided": True,
                         "target_mean_logit": mean_logit[:, 0],
                         "target_observed_tissue_count": observed.astype(np.int16),
-                        "evaluation_included": (observed >= 10)
-                        & (maximum_delta_psi >= 0.2),
+                        "evaluation_included": (
+                            observed >= EVALUATOR["minimum_observed_tissues"]
+                        )
+                        & (
+                            maximum_delta_psi
+                            >= EVALUATOR[
+                                "minimum_max_absolute_psi_deviation"
+                            ]
+                        ),
                         "acceptor_window_start": np.zeros(count, dtype=np.int16),
                         "acceptor_window_end": np.full(count, 400, dtype=np.int16),
                         "acceptor_chrom_start": np.where(

@@ -11,12 +11,15 @@ import pandas as pd
 from pyfaidx import Fasta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import write_parquet
-from coordinate_mapping import liftover_coordinates, reverse_complement
+from scripts.common import load_manifest, write_parquet
+from scripts.coordinate_mapping import liftover_coordinates, reverse_complement
 
 
-WINDOWS = (230, 512, 998, 4096, 5994)
-NOTEBOOK_WINDOW = 4096
+CONTRACT = load_manifest()["contracts"]["tasks"]["cagi-variant-effect"]
+CONFIGS = CONTRACT["configs"]
+DEFAULT_CONFIG = CONTRACT["default_config"]
+NOTEBOOK_WINDOW = CONTRACT["notebook_window_length"]
+EVALUATOR = CONTRACT["evaluator"]
 SOURCE_FILES = (
     "challenge_IRF4.tsv",
     "challenge_TERT-HEK293T.tsv",
@@ -49,7 +52,6 @@ SOURCE_FILES = (
     "release_LDLR.tsv",
     "challenge_MYCrs6983267.tsv",
 )
-EVALUATION_REGULATORS = {"LDLR", "SORT1", "F9", "PKLR"}
 
 
 def read_variants(input_dir: Path) -> pd.DataFrame:
@@ -126,6 +128,7 @@ def notebook_outputs(
     variants: pd.DataFrame,
     hg19: Fasta,
     output_dir: Path,
+    expected_rows: int,
 ) -> pd.DataFrame:
     (output_dir / "combined_cagi.bed").unlink(missing_ok=True)
     center = NOTEBOOK_WINDOW // 2 - 1
@@ -161,9 +164,9 @@ def notebook_outputs(
     )
     retained["source_sequence_4096"] = reference_sequences
     retained["source_alt_sequence_4096"] = alternate_sequences
-    if len(retained) != 18_442:
+    if len(retained) != expected_rows:
         raise AssertionError(
-            f"expected 18,442 retained variants, got {len(retained):,}"
+            f"expected {expected_rows:,} retained variants, got {len(retained):,}"
         )
 
     bed_like = output_dir / "combined_cagi.bed_like.tsv"
@@ -314,10 +317,13 @@ def dataset_for_window(
         "alt",
     )
     regulator = retained["regulator"].astype(str).to_numpy()
-    evaluation_included = np.isin(regulator, list(EVALUATION_REGULATORS))
+    evaluation_included = np.isin(
+        regulator,
+        EVALUATOR["included_regulators"],
+    )
     cell_line = pd.array([pd.NA] * len(retained), dtype="string")
-    cell_line[regulator == "PKLR"] = "K562"
-    cell_line[evaluation_included & (regulator != "PKLR")] = "HepG2"
+    for regulator_name, value in EVALUATOR["cell_line_by_regulator"].items():
+        cell_line[regulator == regulator_name] = value
     example_id = [
         f"{chrom}:{pos}:{ref}:{alt}:{regulator}:{source_set}"
         for chrom, pos, ref, alt, regulator, source_set in zip(
@@ -408,23 +414,51 @@ def main() -> None:
     variants = read_variants(args.input_dir)
     hg19 = Fasta(str(args.hg19), as_raw=True, sequence_always_upper=True)
     hg38 = Fasta(str(args.hg38), as_raw=True, sequence_always_upper=True)
-    retained = notebook_outputs(variants, hg19, args.output_dir)
+    base_configs = {
+        name: config
+        for name, config in CONFIGS.items()
+        if "source_config" not in config
+    }
+    expected_row_counts = {config["rows"] for config in base_configs.values()}
+    if len(expected_row_counts) != 1:
+        raise AssertionError("CAGI base configs must share one retained-row count")
+    retained = notebook_outputs(
+        variants,
+        hg19,
+        args.output_dir,
+        expected_row_counts.pop(),
+    )
     retained = add_hg38_metadata(
         retained, hg38, args.chain, args.output_dir
     )
 
-    default_data = None
-    for length in WINDOWS:
+    datasets = {}
+    for config_name, config in base_configs.items():
+        length = config["window_length"]
         data = dataset_for_window(retained, hg19, hg38, length)
+        if len(data) != config["rows"]:
+            raise AssertionError(f"{config_name}: row count differs from contract")
         write_parquet(
             data,
-            task_root / f"data-{length}-all.parquet",
+            task_root / config["path"],
         )
-        if length == 230:
-            default_data = data[data["evaluation_included"]].reset_index(drop=True)
-    if default_data is None or len(default_data) != 5_056:
-        raise AssertionError("expected 5,056 official CAGI evaluation rows")
-    write_parquet(default_data, args.parquet)
+        datasets[config_name] = data
+
+    for config_name, config in CONFIGS.items():
+        if "source_config" not in config:
+            continue
+        data = datasets[config["source_config"]]
+        row_filter = config["row_filter"]
+        data = data[
+            data[row_filter["column"]].eq(row_filter["equals"])
+        ].reset_index(drop=True)
+        if len(data) != config["rows"]:
+            raise AssertionError(f"{config_name}: row count differs from contract")
+        output = args.parquet if config_name == DEFAULT_CONFIG else task_root / config["path"]
+        write_parquet(data, output)
+        datasets[config_name] = data
+
+    default_data = datasets[DEFAULT_CONFIG]
     print(
         f"wrote {len(default_data):,} official rows and "
         f"{len(retained):,} rows for each model-specific window"

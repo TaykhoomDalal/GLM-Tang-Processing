@@ -1,0 +1,3971 @@
+{
+  "sources": {
+    "reference_data/benchmark-data.tar.gz": {
+      "algorithm": "md5",
+      "digest": "d638cc27d988f2fbdb94851262e22ccd"
+    },
+    "reference_data/hg19.fa.gz": {
+      "algorithm": "md5",
+      "digest": "806c02398f5ac5da8ffd6da2d1d5d1a9"
+    },
+    "reference_data/hg19.fa": {
+      "algorithm": "sha256",
+      "digest": "92b96d16b307d824f3b6b9dc63feb237a75226f82ca2166d51ecec039bee4449"
+    },
+    "reference_data/hg19.fa.fai": {
+      "algorithm": "sha256",
+      "digest": "63689f241ff7c9e8364142f4b519dcd6d208e51d85f1ce5e906dff9c10358491"
+    },
+    "reference_data/hg38.fa.gz": {
+      "algorithm": "md5",
+      "digest": "1c9dcaddfa41027f17cd8f7a82c7293b"
+    },
+    "reference_data/hg38.fa": {
+      "algorithm": "sha256",
+      "digest": "5be01555d98347fdb3714dc84c6f77c9d8bc774adcf32c6f7a8fa06f5baf5e51"
+    },
+    "reference_data/hg38.fa.fai": {
+      "algorithm": "sha256",
+      "digest": "3b425de206296a5c8053023fa5ca61da43cfe78c1737c12e58c83367c7e83c21"
+    },
+    "reference_data/hg19ToHg38.over.chain.gz": {
+      "algorithm": "md5",
+      "digest": "35887f73fe5e2231656504d1f6430900"
+    },
+    "reference_data/hg19ToHg38.over.chain": {
+      "algorithm": "sha256",
+      "digest": "a073d8914233b5542d29761ab8ec4b3815052b13964919c12a1efb2e311fbf39"
+    },
+    "lenti-mpra/raw_data/Table S3 - large-scale lib design.xlsx": {
+      "algorithm": "md5",
+      "digest": "513cb7678f4ae31634e501c6bcd10474"
+    },
+    "lenti-mpra/raw_data/Table S6 - folds and performance.xlsx": {
+      "algorithm": "md5",
+      "digest": "cf9fdf589d60f1d85244e9cd06aa8ae2"
+    },
+    "chip-seq/raw_data/gradient_correction.zip": {
+      "algorithm": "md5",
+      "digest": "dee49db53a610b52cc55d449d1bb51a9"
+    },
+    "chip-seq/raw_data/Majdandzic_Table_S1.pdf": {
+      "algorithm": "sha256",
+      "digest": "c3b970c046c559ecfca3608c826f1807e39cc68254dcbacfa8107596dd499108"
+    },
+    "chip-seq/raw_data/encode/ENCFF012JXJ.bed.gz": {
+      "algorithm": "md5",
+      "digest": "444df22c98d4fcff23ed0065c0dcd22e"
+    },
+    "chip-seq/raw_data/encode/ENCFF027VZK.bed.gz": {
+      "algorithm": "md5",
+      "digest": "145ef2f15c8164240d4f149dfa7e5c62"
+    },
+    "chip-seq/raw_data/encode/ENCFF083KVY.bed.gz": {
+      "algorithm": "md5",
+      "digest": "951409976105220a24dc6e8cf17d2090"
+    },
+    "chip-seq/raw_data/encode/ENCFF103OOV.bed.gz": {
+      "algorithm": "md5",
+      "digest": "dc50267f97e94c42ba040408571a95a8"
+    },
+    "chip-seq/raw_data/encode/ENCFF116EXQ.bed.gz": {
+      "algorithm": "md5",
+      "digest": "54561d7676f209c4accf47a9d8d8dbda"
+    },
+    "chip-seq/raw_data/encode/ENCFF127GYQ.bed.gz": {
+      "algorithm": "md5",
+      "digest": "0ac1a8c909c53b83c0eab8dd64d2ff69"
+    },
+    "chip-seq/raw_data/encode/ENCFF235KUD.bed.gz": {
+      "algorithm": "md5",
+      "digest": "28aa865e8c5f79d6da2a921defa9db70"
+    },
+    "chip-seq/raw_data/encode/ENCFF556JBS.bed.gz": {
+      "algorithm": "md5",
+      "digest": "8a3f9f934ad6fb0dc377fb2d047121b3"
+    },
+    "chip-seq/raw_data/encode/ENCFF677KJB.bed.gz": {
+      "algorithm": "md5",
+      "digest": "0c909169189fe56ee39c28dcf7ff48fa"
+    },
+    "chip-seq/raw_data/encode/ENCFF710VEH.bed.gz": {
+      "algorithm": "md5",
+      "digest": "cc13297e7415d8e276f3516031835828"
+    },
+    "chip-seq/raw_data/encode/ENCFF909FRA.bed.gz": {
+      "algorithm": "md5",
+      "digest": "61fffb75b6f30e6189a0319942b70dab"
+    },
+    "cagi-variant-effect/raw_data/GSM3604135_F9.fa.gz": {
+      "algorithm": "sha256",
+      "digest": "3fd69407a3de10d9dcc8db907a7fbf3568cab7a20677960c901312682c1d3622"
+    },
+    "cagi-variant-effect/raw_data/GSM3604135_F9.variants.txt.gz": {
+      "algorithm": "sha256",
+      "digest": "c83a9f77496ef2e8b82f90c3839c601f817030ddec8e68343a0b79662e6721bc"
+    },
+    "cagi-variant-effect/raw_data/GSM3604144_LDLR.fa.gz": {
+      "algorithm": "sha256",
+      "digest": "dc604214b26fe504504a78709910935a83a16abf77837133402e0d6f56ecc59a"
+    },
+    "cagi-variant-effect/raw_data/GSM3604144_LDLR.variants.txt.gz": {
+      "algorithm": "sha256",
+      "digest": "1d9bc6899bd81f88e2d26c694bd9ac4c935be465c8d8e86ac238234ac3fe68a8"
+    },
+    "cagi-variant-effect/raw_data/GSM3604148_PKLR.fa.gz": {
+      "algorithm": "sha256",
+      "digest": "d247eb50d34e39074d1e7b729e46887c1676bee7eb37a761eadeafd424ce83ab"
+    },
+    "cagi-variant-effect/raw_data/GSM3604148_PKLR.variants.txt.gz": {
+      "algorithm": "sha256",
+      "digest": "bbc12a5888b0c89a5040de17c6b378e8c6bccdf800d874807affb9cb370625a5"
+    },
+    "cagi-variant-effect/raw_data/GSM3604152_SORT1.fa.gz": {
+      "algorithm": "sha256",
+      "digest": "20457657f5ca33f7bb4c6f209842ab5739f29651e69080ed0e5ef039a8800ddc"
+    },
+    "cagi-variant-effect/raw_data/GSM3604152_SORT1.variants.txt.gz": {
+      "algorithm": "sha256",
+      "digest": "8e895b8e210cd0c14cdc865cf03041fa1dde776cf3df19e7a9bc48d1de80d727"
+    },
+    "alternative-splicing/raw_data/gtex_psi.csv.gz": {
+      "algorithm": "sha256",
+      "digest": "a289fa634e0f4cdf3d5f74a9348394c43dc0b9f76683c9500b0f580e982e174f"
+    },
+    "insert-seq/raw_data/GSE178230_HV20220110_normalized_WTscreens.txt.gz": {
+      "algorithm": "sha256",
+      "digest": "795a0922ea051469ee478dd4e4966a9c67b67d23fe3fe553fe492776828456a9"
+    },
+    "insert-seq/raw_data/GSE178230_sequence_inread_full.fa.gz": {
+      "algorithm": "sha256",
+      "digest": "e6b4f5509f6dcd8dbf44c08a17e9f17fca1df096e9e9592fbb88b26bb7bd0301"
+    },
+    "insert-seq/raw_data/GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz": {
+      "algorithm": "sha256",
+      "digest": "d0871d2a7076d6a8cf1ee5b1f60fc0abc269c79ac0565914d7618dbda92d4cad"
+    }
+  },
+  "outputs": {
+    "lenti-mpra/data.parquet": {
+      "sha256": "cb3e4192eccaa50dfb6b11444cadfd08c8be3b4fe29d641d667e33d267e6fbfc",
+      "bytes": 61052310,
+      "rows": 639180,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "reverse_complement_group_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_fold",
+          "type": "int8",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cre_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "global_cre_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "reverse_complement",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "core_reverse_complement",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "adapter_orientation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "aux_target_activity_average",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "element_name",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "element_category",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "sequence_edit_distance",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_author_assigned",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "cross_cell_split_leakage",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "chip-seq/data.parquet": {
+      "sha256": "05dea10c0b74ca775156914dc7c47e51dfe783b72223bbb713350b7df5ee05c2",
+      "bytes": 70571613,
+      "rows": 374616,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "int8",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "factor",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_group_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_candidate_count",
+          "type": "int32",
+          "nullable": true
+        },
+        {
+          "name": "source_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "source_peak_accession",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_peak_line",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_peak_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_peak_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "liftover_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "liftover_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "selected_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_resolution",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_available",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence_matches_source",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence_edit_distance",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "split_leakage",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/data-230-all.parquet": {
+      "sha256": "9e28f47ceeb7f3aa92459fb6d9480df2776112436643d0ccc1b5eb1f0fbefb88",
+      "bytes": 726435,
+      "rows": 18442,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "liftover_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "allele_transformation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/data-4096-all.parquet": {
+      "sha256": "b51f270370ef5af763e97ef0ec01e2ae904b0c8c8814e3a3e4cd411b75df87a7",
+      "bytes": 1922964,
+      "rows": 18442,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "liftover_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "allele_transformation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/data-512-all.parquet": {
+      "sha256": "2fb580f9b36eac401d92097f48298af1444b6f6a6c4e97119e239be02f976026",
+      "bytes": 802757,
+      "rows": 18442,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "liftover_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "allele_transformation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/data-5994-all.parquet": {
+      "sha256": "a7011841bc87905e19fa89b3589de261c0b868a1360a09f1dfdc9559d50cf0cc",
+      "bytes": 1523040,
+      "rows": 18442,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "liftover_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "allele_transformation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/data-998-all.parquet": {
+      "sha256": "838a2ca788c87c5f0e4e0bd1c88c087a51b64ea47efeee6853d5fe040193443f",
+      "bytes": 889345,
+      "rows": 18442,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "liftover_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "allele_transformation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/data.parquet": {
+      "sha256": "e67145b9335c083f9ac251a541c8c46302abe0e6457bc267a5cc7e8296dba62c",
+      "bytes": 213434,
+      "rows": 5056,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "liftover_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "allele_transformation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "alternative-splicing/data.parquet": {
+      "sha256": "71b90203040b89bf667c4f6b438c3dfe9621f9534c7140b96e4ce2e0b6fc15f6",
+      "bytes": 44992233,
+      "rows": 50956,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "acceptor_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "donor_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_layout",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "fixed_size_list<element: double>[56]",
+          "nullable": true
+        },
+        {
+          "name": "label_mask",
+          "type": "fixed_size_list<element: bool>[56]",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "intron_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "intron_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "exon_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "gene_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "gene_symbol",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "gene_type",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_source_provided",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_mean_logit",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_observed_tissue_count",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "evaluation_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "acceptor_window_start",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "acceptor_window_end",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "acceptor_chrom_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "acceptor_chrom_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "acceptor_junction_in_sequence",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "donor_window_start",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "donor_window_end",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "donor_chrom_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "donor_chrom_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "donor_junction_in_sequence",
+          "type": "int16",
+          "nullable": true
+        }
+      ]
+    },
+    "insert-seq/data.parquet": {
+      "sha256": "19e51e4a99a5f9dcbf2568c31af2ea41f79a6844ea9b75716b0d6dff3a981299",
+      "bytes": 943320,
+      "rows": 11417,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "raw_total_rna",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "aux_target_run_on_rna",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "aux_target_sort_seq",
+          "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "species",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_type",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "is_synthetic",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "eclip-seq/data.parquet": {
+      "sha256": "65d1ca8004a9f34291ae07b1d49cb9da89dd56e2e7c151f04b3145c1c7dd7514",
+      "bytes": 11061797,
+      "rows": 124447,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "int8",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "rbp",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "primary_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "nonprimary_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "selected_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "contig_class",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_resolution",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "locus_group_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "split_leakage",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    "lenti-mpra/processed_data/HepG2_data.h5": {
+      "sha256": "f09d5cb28d7158fd90a624b34b0ace912537200080a746d1f8960255b017eb16",
+      "bytes": 970697136,
+      "datasets": {
+        "onehot_test": {
+          "shape": [
+            24596,
+            230,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "onehot_train": {
+          "shape": [
+            196672,
+            230,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "onehot_valid": {
+          "shape": [
+            24584,
+            230,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "seq_test": {
+          "shape": [
+            24596
+          ],
+          "dtype": "object"
+        },
+        "seq_train": {
+          "shape": [
+            196672
+          ],
+          "dtype": "object"
+        },
+        "seq_valid": {
+          "shape": [
+            24584
+          ],
+          "dtype": "object"
+        },
+        "y_test": {
+          "shape": [
+            24596,
+            1
+          ],
+          "dtype": "float32"
+        },
+        "y_train": {
+          "shape": [
+            196672,
+            1
+          ],
+          "dtype": "float32"
+        },
+        "y_valid": {
+          "shape": [
+            24584,
+            1
+          ],
+          "dtype": "float32"
+        }
+      }
+    },
+    "lenti-mpra/processed_data/K562_data.h5": {
+      "sha256": "1b466dadb410942b3705619f15752af61ac2207f6b163dcca3de3c5c8f083b37",
+      "bytes": 1552972480,
+      "datasets": {
+        "onehot_test": {
+          "shape": [
+            39340,
+            230,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "onehot_train": {
+          "shape": [
+            314656,
+            230,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "onehot_valid": {
+          "shape": [
+            39332,
+            230,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "seq_test": {
+          "shape": [
+            39340
+          ],
+          "dtype": "object"
+        },
+        "seq_train": {
+          "shape": [
+            314656
+          ],
+          "dtype": "object"
+        },
+        "seq_valid": {
+          "shape": [
+            39332
+          ],
+          "dtype": "object"
+        },
+        "y_test": {
+          "shape": [
+            39340,
+            1
+          ],
+          "dtype": "float32"
+        },
+        "y_train": {
+          "shape": [
+            314656,
+            1
+          ],
+          "dtype": "float32"
+        },
+        "y_valid": {
+          "shape": [
+            39332,
+            1
+          ],
+          "dtype": "float32"
+        }
+      }
+    },
+    "chip-seq/processed_data/ATF2_200.h5": {
+      "sha256": "625ddf79866832b1f76ba91b6ddb49ce6208a4775ab08a972b388b8ebfb254ba",
+      "bytes": 8223944,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            7734,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            27067,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            3867,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            7734,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            27067,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            3867,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/Arid3_200.h5": {
+      "sha256": "ba686a8fc1a4266ee61b672d6c2427a418dea07bcaf33227b692aa7321b335a7",
+      "bytes": 9669955,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            9003,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            31508,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            4501,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            9003,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            31508,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            4501,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/BACH1_200.h5": {
+      "sha256": "120fb0ab553731c5cf0056ed067bf973242e59f8b060bc11b6087f2bbac43a55",
+      "bytes": 10388432,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            9700,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            33950,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            4850,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            9700,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            33950,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            4850,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/CTCF_200.h5": {
+      "sha256": "9829f66b8468acbc162404bc5fafad0cd29699497d719301bfb47f67ebe6d834",
+      "bytes": 18605068,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            17453,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            61083,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            8726,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            17453,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            61083,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            8726,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/ELK1_200.h5": {
+      "sha256": "c5257544571906e099cd14cf1a14ef916b3f82e0733d31f182edbb020355c6e2",
+      "bytes": 3099613,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            2913,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            10192,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            1455,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            2913,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            10192,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            1455,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/GABPA_200.h5": {
+      "sha256": "8c62e2a964b46dd8a9d2d3cbfedc70de3837833d2975786b1e2153885226dbe3",
+      "bytes": 3350646,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            3150,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            11022,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            1574,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            3150,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            11022,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            1574,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/MAX_200.h5": {
+      "sha256": "e2c654812f579ef94c30e8e1117e06a09216ec422f801113416dbf1d9148f568",
+      "bytes": 7782203,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            7304,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            25562,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            3652,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            7304,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            25562,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            3652,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/REST_200.h5": {
+      "sha256": "9ebc5a4619471dcebd3afee999202cee98efc73a8c8adfa56d8db5348bafb966",
+      "bytes": 2777946,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            2588,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            9055,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            1293,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            2588,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            9055,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            1293,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/SRF_200.h5": {
+      "sha256": "cc75a1e55645770002d546bd5e32d6b5e5c884a92b638145f41ca0d2ea44dcb0",
+      "bytes": 8354293,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            7854,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            27487,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            3927,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            7854,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            27487,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            3927,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/ZNF24_200.h5": {
+      "sha256": "13f06800f18c6955d75a05a4361890582d8fb779ccc9cec7068b43a2eff8bed4",
+      "bytes": 7706447,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            7230,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_train": {
+          "shape": [
+            25302,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "x_valid": {
+          "shape": [
+            3614,
+            4,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "y_test": {
+          "shape": [
+            7230,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_train": {
+          "shape": [
+            25302,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "y_valid": {
+          "shape": [
+            3614,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "chip-seq/processed_data/coordinate_recovery/coordinates_hg38.parquet": {
+      "sha256": "fccd55cee8b63b1175b1db600306179cd7f58e7021e356cf3c96f60735c43b20",
+      "bytes": 42864217,
+      "rows": 255891,
+      "schema": [
+        {
+          "name": "source_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_coordinate_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "selected_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_resolution",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "liftover_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_available",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence_matches_source",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "hg38_sequence_edit_distance",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        }
+      ]
+    },
+    "chip-seq/processed_data/coordinate_recovery/source_candidates.parquet": {
+      "sha256": "9058b72f6c2829fa1fcf135cb40440b2ce71315adcdd57d8081695694b82e6b2",
+      "bytes": 31611328,
+      "rows": 374616,
+      "schema": [
+        {
+          "name": "factor",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "int8",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "candidate_rank",
+          "type": "int32",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "peak_accession",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "peak_line",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "peak_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "peak_end",
+          "type": "int64",
+          "nullable": true
+        }
+      ]
+    },
+    "cagi-variant-effect/processed_data/combined_cagi.bed_like.tsv": {
+      "sha256": "4eca7116ffec4cc2d08c3b5a33ad64ed00523245b44739f90606ab30a7131966",
+      "bytes": 861556
+    },
+    "cagi-variant-effect/processed_data/4096/cagi.bed": {
+      "sha256": "aca92d198e27828d3ee0930ae23284bb7285d87f7f20f21e493d95102aa95360",
+      "bytes": 1028616
+    },
+    "cagi-variant-effect/processed_data/4096/cagi.fa": {
+      "sha256": "b536bd5b7e65001b3b01b2b56e998e7784336de0928e2a4c0a240a9c59a9d7fb",
+      "bytes": 76151613
+    },
+    "cagi-variant-effect/processed_data/4096/final_cagi_metadata.csv": {
+      "sha256": "67b33f43f5b0ee6b6bd90edd6b7c5a9dc5949207e47216cc3abcc7dfcda8a2d7",
+      "bytes": 152951509
+    },
+    "cagi-variant-effect/processed_data/4096/CAGI_onehot.h5": {
+      "sha256": "50dcb3837a70398716ffa5f37dad8545ec7642a7652f120c925bd4bead62b16f",
+      "bytes": 1208616960,
+      "datasets": {
+        "alt": {
+          "shape": [
+            18442,
+            4096,
+            4
+          ],
+          "dtype": "float16"
+        },
+        "ref": {
+          "shape": [
+            18442,
+            4096,
+            4
+          ],
+          "dtype": "float16"
+        }
+      }
+    },
+    "cagi-variant-effect/processed_data/liftover/coordinates_hg38.parquet": {
+      "sha256": "9e0d1d8ab6a43cfe0594ab93974d00c2e34f5466c40fbe9b75040e843691357b",
+      "bytes": 569601,
+      "rows": 18442,
+      "schema": [
+        {
+          "name": "source_id",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_coordinate_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "liftover_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "selected_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_resolution",
+          "type": "large_string",
+          "nullable": true
+        }
+      ]
+    },
+    "alternative-splicing/processed_data/delta_logit.h5": {
+      "sha256": "f755fadfa3b6037ba41e8eb665f08177f39649066280e1474a90f4778143ec01",
+      "bytes": 1350134272,
+      "datasets": {
+        "x_test": {
+          "shape": [
+            11840,
+            800,
+            4
+          ],
+          "dtype": "float64"
+        },
+        "x_train": {
+          "shape": [
+            38028,
+            800,
+            4
+          ],
+          "dtype": "float64"
+        },
+        "x_valid": {
+          "shape": [
+            1088,
+            800,
+            4
+          ],
+          "dtype": "float64"
+        },
+        "y_test": {
+          "shape": [
+            11840,
+            56,
+            2
+          ],
+          "dtype": "float64"
+        },
+        "y_train": {
+          "shape": [
+            38028,
+            56,
+            2
+          ],
+          "dtype": "float64"
+        },
+        "y_valid": {
+          "shape": [
+            1088,
+            56,
+            2
+          ],
+          "dtype": "float64"
+        }
+      }
+    },
+    "alternative-splicing/processed_data/seq.h5": {
+      "sha256": "d0cc85c59ee01212db8d71ccb4d6dc7cae2edc6ec5c70cab02b25d02fa533800",
+      "bytes": 1350136320,
+      "datasets": {
+        "m_test": {
+          "shape": [
+            11840,
+            56
+          ],
+          "dtype": "float64"
+        },
+        "m_train": {
+          "shape": [
+            38028,
+            56
+          ],
+          "dtype": "float64"
+        },
+        "m_valid": {
+          "shape": [
+            1088,
+            56
+          ],
+          "dtype": "float64"
+        },
+        "x_test": {
+          "shape": [
+            11840,
+            800,
+            4
+          ],
+          "dtype": "float64"
+        },
+        "x_train": {
+          "shape": [
+            38028,
+            800,
+            4
+          ],
+          "dtype": "float64"
+        },
+        "x_valid": {
+          "shape": [
+            1088,
+            800,
+            4
+          ],
+          "dtype": "float64"
+        },
+        "y_test": {
+          "shape": [
+            11840,
+            56
+          ],
+          "dtype": "float64"
+        },
+        "y_train": {
+          "shape": [
+            38028,
+            56
+          ],
+          "dtype": "float64"
+        },
+        "y_valid": {
+          "shape": [
+            1088,
+            56
+          ],
+          "dtype": "float64"
+        }
+      }
+    },
+    "insert-seq/processed_data/insert_dataset.h5": {
+      "sha256": "b89533476a7d0956d44c8bdc139504ee126cbbd397de46f2508bec5b4d8bc6f3",
+      "bytes": 2280179,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            1137,
+            173,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            9131,
+            173,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            1149,
+            173,
+            4
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            1137,
+            3
+          ],
+          "dtype": "float32"
+        },
+        "Y_train": {
+          "shape": [
+            9131,
+            3
+          ],
+          "dtype": "float32"
+        },
+        "Y_valid": {
+          "shape": [
+            1149,
+            3
+          ],
+          "dtype": "float32"
+        }
+      }
+    },
+    "eclip-seq/processed_data/HNRNPK_K562_200.h5": {
+      "sha256": "c6749d4394d564d1e49270cca72ca8907be6bc0cc6faa45d9e70be01adaa1b7e",
+      "bytes": 14524500,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            1146,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            4008,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            572,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            1146,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            4008,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            572,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/PTBP1_K562_200.h5": {
+      "sha256": "bf5e62c8ebb7bc656c33b5e964a1575b43bf8b171cd483afdf1bd19e805fc5b8",
+      "bytes": 39960658,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            3237,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            11328,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            1619,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            3237,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            11328,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            1619,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/PUM2_K562_200.h5": {
+      "sha256": "9fae3d56ae8e17266a437a01d0220be4fd8849a6fc2904795c3d2ce034824994",
+      "bytes": 35362265,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            2900,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            10147,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            1449,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            2900,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            10147,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            1449,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/QKI_K562_200.h5": {
+      "sha256": "9b350c2db5ce032d281b60043acac05673223a548ff751eb6f43935e65d8c254",
+      "bytes": 17239653,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            1368,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            4786,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            684,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            1368,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            4786,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            684,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/RBFOX2_K562_200.h5": {
+      "sha256": "bfa52f4e1e6f324bd8e72827b11415248c8d022962b59c7d7167a9030b731ed7",
+      "bytes": 21591288,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            1796,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            6283,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            897,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            1796,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            6283,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            897,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/SF3B4_K562_200.h5": {
+      "sha256": "b53a796f8fcdf059b93a2e9881673acab59e88160eafbb1c91af71c12861cd07",
+      "bytes": 77631380,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            6536,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            22873,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            3267,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            6536,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            22873,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            3267,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/SRSF1_K562_200.h5": {
+      "sha256": "a50a6d0404b111acd4999d66a5d76d7c39953fef7722b978d0813a73d7c0a8f1",
+      "bytes": 14634489,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            1199,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            4195,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            600,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            1199,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            4195,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            600,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/TARDBP_K562_200.h5": {
+      "sha256": "150195f912b0986287554bef056b2f17350896d2eca9e0d7b2e629a96b7406b4",
+      "bytes": 29369488,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            2422,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            8477,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            1211,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            2422,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            8477,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            1211,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/TIA1_K562_200.h5": {
+      "sha256": "28a1d2e1f24c4d44ea962e051f426fbf1c92f4868c4f0f7926131c88fa56e482",
+      "bytes": 42039873,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            3619,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            12663,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            1808,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            3619,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            12663,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            1808,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/U2AF1_K562_200.h5": {
+      "sha256": "83350d0dec8bc5fb2cf421e2733758d7e7c67f9156cf51ddecbcfaed6b2ef5d9",
+      "bytes": 8535585,
+      "datasets": {
+        "X_test": {
+          "shape": [
+            672,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_train": {
+          "shape": [
+            2349,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "X_valid": {
+          "shape": [
+            336,
+            9,
+            200
+          ],
+          "dtype": "float32"
+        },
+        "Y_test": {
+          "shape": [
+            672,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_train": {
+          "shape": [
+            2349,
+            1
+          ],
+          "dtype": "int8"
+        },
+        "Y_valid": {
+          "shape": [
+            336,
+            1
+          ],
+          "dtype": "int8"
+        }
+      }
+    },
+    "eclip-seq/processed_data/coordinate_recovery/coordinates_hg38.parquet": {
+      "sha256": "88a8be7fc6f481d263da722d711e0e8c1a964f267e569be7bb9e88e10599b7d8",
+      "bytes": 9029910,
+      "rows": 120599,
+      "schema": [
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "primary_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "nonprimary_match_count",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "selected_coordinates_unique",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "contig_class",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "coordinate_resolution",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence_matches_hg38",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        }
+      ]
+    }
+  },
+  "contracts": {
+    "version": 2,
+    "shared": {
+      "split_values": [
+        "train",
+        "val",
+        "test"
+      ],
+      "sequence_rule": "The sequence field is the exact published benchmark input. Assembly-normalized sequences use explicitly named hg38_sequence fields.",
+      "coordinate_rule": "chrom/start/end use zero-based, half-open GRCh38 coordinates unless a source_ prefix and source_genome_build state otherwise.",
+      "identifier_rule": "example_id identifies one row. Stratification columns define separately reported task strata; leakage group columns identify correlated examples across archived splits; bootstrap unit columns define the independent resampling unit."
+    },
+    "tasks": {
+      "lenti-mpra": {
+        "input_columns": [
+          "sequence"
+        ],
+        "sequence_length": 230,
+        "target_column": "label",
+        "target_definition": "Orientation-specific reporter activity from the archived y arrays.",
+        "training_loss": "mean_squared_error",
+        "reported_metric": "Pearson correlation on the test fold, separately by cell_line",
+        "identifiers": {
+          "example_id_column": "example_id",
+          "stratification_columns": [
+            "cell_line"
+          ],
+          "leakage_group_columns": [
+            "global_cre_id"
+          ],
+          "bootstrap_unit_columns": [
+            "cre_id"
+          ],
+          "leakage_flag_column": "cross_cell_split_leakage"
+        },
+        "split_definition": "Released folds 1-8 train, 9 validation, 10 test; archive/code-faithful and approximately 80/10/10.",
+        "exclude_from_features": [
+          "aux_target_activity_average"
+        ]
+      },
+      "chip-seq": {
+        "input_columns": [
+          "sequence"
+        ],
+        "sequence_length": 200,
+        "target_column": "label",
+        "target_definition": "1 for a factor-specific GM12878 ChIP-seq peak; 0 for a GM12878 DNase hotspot negative.",
+        "training_loss": "binary_crossentropy",
+        "reported_metrics": [
+          "accuracy",
+          "AUROC",
+          "AUPR"
+        ],
+        "identifiers": {
+          "example_id_column": "example_id",
+          "stratification_columns": [
+            "factor"
+          ],
+          "leakage_group_columns": [
+            "sequence_group_id"
+          ],
+          "bootstrap_unit_columns": [
+            "sequence_group_id"
+          ],
+          "leakage_flag_column": "split_leakage"
+        },
+        "evaluation_split": "test",
+        "derived_sequence_column": "hg38_sequence"
+      },
+      "cagi-variant-effect": {
+        "input_columns": [
+          "sequence",
+          "alt_sequence"
+        ],
+        "default_config": "paper-230",
+        "target_column": "label",
+        "target_definition": "Signed experimental variant effect.",
+        "reported_metric": "Pearson correlation separately for LDLR, SORT1, F9, and PKLR; HepG2 is the mean of LDLR, SORT1, and F9.",
+        "evaluation_rows": "The default data.parquet contains only the 5,056 evaluated variants.",
+        "score_semantics": "Model-specific notebooks use different signed or absolute score conventions; consumers must follow the selected scoring protocol.",
+        "notebook_window_length": 4096,
+        "evaluator": {
+          "split": "test",
+          "metric": "Pearson correlation",
+          "included_regulators": [
+            "LDLR",
+            "SORT1",
+            "F9",
+            "PKLR"
+          ],
+          "cell_line_by_regulator": {
+            "LDLR": "HepG2",
+            "SORT1": "HepG2",
+            "F9": "HepG2",
+            "PKLR": "K562"
+          },
+          "summary_groups": {
+            "HepG2": [
+              "LDLR",
+              "SORT1",
+              "F9"
+            ],
+            "K562": [
+              "PKLR"
+            ]
+          }
+        },
+        "identifiers": {
+          "example_id_column": "example_id",
+          "stratification_columns": [
+            "regulator"
+          ],
+          "leakage_group_columns": [],
+          "bootstrap_unit_columns": [
+            "example_id"
+          ]
+        },
+        "configs": {
+          "paper-230": {
+            "path": "data.parquet",
+            "window_length": 230,
+            "rows": 5056,
+            "source_config": "all-230",
+            "row_filter": {
+              "column": "evaluation_included",
+              "equals": true
+            }
+          },
+          "all-230": {
+            "path": "data-230-all.parquet",
+            "window_length": 230,
+            "rows": 18442
+          },
+          "all-512": {
+            "path": "data-512-all.parquet",
+            "window_length": 512,
+            "rows": 18442
+          },
+          "all-998": {
+            "path": "data-998-all.parquet",
+            "window_length": 998,
+            "rows": 18442
+          },
+          "all-4096": {
+            "path": "data-4096-all.parquet",
+            "window_length": 4096,
+            "rows": 18442
+          },
+          "all-5994": {
+            "path": "data-5994-all.parquet",
+            "window_length": 5994,
+            "rows": 18442
+          }
+        },
+        "derived_sequence_columns": [
+          "hg38_sequence",
+          "hg38_alt_sequence"
+        ]
+      },
+      "alternative-splicing": {
+        "input_columns": [
+          "acceptor_sequence",
+          "donor_sequence"
+        ],
+        "serialized_input_column": "sequence",
+        "sequence_layout": "Two non-contiguous, transcript-oriented 400-nt windows concatenated as acceptor then donor.",
+        "target_column": "label",
+        "target_mask_column": "label_mask",
+        "target_mask_rule": "Mask missing tissue targets before any training-loss reduction; masked entries are missing and must not be treated as zero.",
+        "target_definition": "56 tissue-specific PSI logit deviations from target_mean_logit.",
+        "target_mean_column": "target_mean_logit",
+        "target_transform": {
+          "kind": "psi_logit_deviation_from_mean",
+          "missing_value": -1,
+          "percentage_scale": 100,
+          "clip_epsilon": 1e-05
+        },
+        "tissue_order": [
+          "Retina - Eye",
+          "RPE/Choroid/Sclera - Eye",
+          "Subcutaneous - Adipose",
+          "Visceral (Omentum) - Adipose",
+          "Adrenal Gland",
+          "Aorta - Artery",
+          "Coronary - Artery",
+          "Tibial - Artery",
+          "Bladder",
+          "Amygdala - Brain",
+          "Anterior cingulate - Brain",
+          "Caudate nucleus - Brain",
+          "Cerebellar Hemisphere - Brain",
+          "Cerebellum - Brain",
+          "Cortex - Brain",
+          "Frontal Cortex - Brain",
+          "Hippocampus - Brain",
+          "Hypothalamus - Brain",
+          "Nucleus accumbens - Brain",
+          "Putamen - Brain",
+          "Spinal cord (C1) - Brain",
+          "Substantia nigra - Brain",
+          "Mammary Tissue - Breast",
+          "EBV-xform lymphocytes - Cells",
+          "Leukemia (CML) - Cells",
+          "Xform. fibroblasts - Cells",
+          "Ectocervix - Cervix",
+          "Endocervix - Cervix",
+          "Sigmoid - Colon",
+          "Transverse - Colon",
+          "Gastroesoph. Junc. - Esophagus",
+          "Mucosa - Esophagus",
+          "Muscularis - Esophagus",
+          "Fallopian Tube",
+          "Atrial Appendage - Heart",
+          "Left Ventricle - Heart",
+          "Cortex - Kidney",
+          "Liver",
+          "Lung",
+          "Minor Salivary Gland",
+          "Skeletal - Muscle",
+          "Tibial - Nerve",
+          "Ovary",
+          "Pancreas",
+          "Pituitary",
+          "Prostate",
+          "Not Sun Exposed - Skin",
+          "Sun Exposed (Lower leg) - Skin",
+          "Ileum - Small Intestine",
+          "Spleen",
+          "Stomach",
+          "Testis",
+          "Thyroid",
+          "Uterus",
+          "Vagina",
+          "Whole Blood"
+        ],
+        "training_loss": "diff_KL with missing tissues masked",
+        "released_code_metric": "Spearman correlation per tissue on evaluation_included test rows",
+        "paper_metric_text": "Pearson correlation",
+        "evaluation_filter": "At least 10 observed tissues and maximum absolute PSI deviation from the exon mean of at least 0.2.",
+        "evaluation_mask_rule": "For tissue i, score only test rows where evaluation_included and label_mask[i] are both true.",
+        "validation_filter": {
+          "minimum_psi_standard_deviation": 0.1
+        },
+        "evaluator": {
+          "split": "test",
+          "metric": "Spearman correlation",
+          "minimum_observed_tissues": 10,
+          "minimum_max_absolute_psi_deviation": 0.2,
+          "require_label_mask": true
+        },
+        "identifiers": {
+          "example_id_column": "example_id",
+          "stratification_columns": [],
+          "leakage_group_columns": [],
+          "bootstrap_unit_columns": [
+            "example_id"
+          ]
+        },
+        "exclude_from_features": [
+          "target_mean_logit",
+          "target_observed_tissue_count",
+          "evaluation_included"
+        ]
+      },
+      "insert-seq": {
+        "input_columns": [
+          "sequence"
+        ],
+        "sequence_length": 173,
+        "target_column": "label",
+        "target_definition": "log1p(totalRNA_average), matching the released training and evaluation code.",
+        "raw_target_column": "raw_total_rna",
+        "training_loss": "mean_squared_error",
+        "reported_metrics": [
+          "Pearson correlation",
+          "mean_squared_error"
+        ],
+        "evaluation_split": "test",
+        "identifiers": {
+          "example_id_column": "example_id",
+          "stratification_columns": [],
+          "leakage_group_columns": [],
+          "bootstrap_unit_columns": [
+            "example_id"
+          ]
+        },
+        "exclude_from_features": [
+          "raw_total_rna",
+          "aux_target_run_on_rna",
+          "aux_target_sort_seq"
+        ]
+      },
+      "eclip-seq": {
+        "input_columns": [
+          "sequence"
+        ],
+        "sequence_length": 200,
+        "target_column": "label",
+        "target_definition": "1 for a K562 eCLIP peak; 0 for a mock-input negative peak.",
+        "training_loss": "binary_crossentropy",
+        "reported_metrics": [
+          "accuracy",
+          "AUROC",
+          "AUPR"
+        ],
+        "identifiers": {
+          "example_id_column": "example_id",
+          "stratification_columns": [
+            "rbp"
+          ],
+          "leakage_group_columns": [
+            "locus_group_id"
+          ],
+          "bootstrap_unit_columns": [
+            "locus_group_id"
+          ],
+          "leakage_flag_column": "split_leakage"
+        },
+        "evaluation_split": "test",
+        "coordinate_count_semantics": "coordinate_match_count and related uniqueness fields count exact alignments reported by the pinned minimap2 invocation; they are not a mathematically exhaustive genome-wide enumeration."
+      }
+    }
+  }
+}

@@ -154,9 +154,10 @@ member order and stable `example_id` values.
 ## Processing and verification
 
 The input TSV checks, exact model-length extraction, one-hot reconstruction,
-liftover validation, target verification, and release hashes are available at:
+liftover validation, target verification, and the root manifest contract
+are available at:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/cagi-variant-effect
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
 
 ## Sources and citation
 
@@ -175,4 +176,3 @@ Source accession: GEO GSE126550.
 The Tang archive is CC BY 4.0. GEO and the Kircher portal do not attach a
 separate Creative Commons license to all underlying assay files. Users must
 retain source attribution and follow the original data terms.
-

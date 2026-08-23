@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -15,7 +17,14 @@ from pyfaidx import Fasta
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECKSUMS = json.loads((ROOT / "source_checksums.json").read_text())
+sys.path.insert(0, str(ROOT))
+from scripts.common import load_manifest
+
+
+SOURCES = load_manifest()["sources"]
+DOWNLOAD_TIMEOUT_SECONDS = 120
+DOWNLOAD_ATTEMPTS = 4
+RETRY_BACKOFF_SECONDS = 2
 DOWNLOADS = {
     "reference_data/benchmark-data.tar.gz": (
         "https://zenodo.org/api/records/11583224/files/data.tar.gz/content"
@@ -81,29 +90,54 @@ ARCHIVE_PREFIXES = {
 }
 
 
+def expected_checksum(path: Path) -> dict[str, str]:
+    relative = path.relative_to(ROOT).as_posix()
+    if relative not in SOURCES:
+        raise RuntimeError(f"missing pinned checksum for {relative}")
+    return SOURCES[relative]
+
+
 def download(url: str, path: Path, accept: str | None = None) -> None:
     if path.exists() and checksum_matches(path):
         return
-    path.unlink(missing_ok=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     headers = {"User-Agent": "GLM-Tang-Processing/1.0"}
     if accept:
         headers["Accept"] = accept
-    request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request) as source, temporary.open("wb") as target:
-        shutil.copyfileobj(source, target)
-    temporary.replace(path)
-    if not checksum_matches(path):
-        path.unlink(missing_ok=True)
-        raise RuntimeError(f"downloaded checksum mismatch: {path}")
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        temporary.unlink(missing_ok=True)
+        try:
+            request = urllib.request.Request(url, headers=headers)
+            with (
+                urllib.request.urlopen(
+                    request,
+                    timeout=DOWNLOAD_TIMEOUT_SECONDS,
+                ) as source,
+                temporary.open("wb") as target,
+            ):
+                shutil.copyfileobj(source, target)
+            if not checksum_matches(temporary, expected_path=path):
+                raise RuntimeError(f"downloaded checksum mismatch: {path}")
+            temporary.replace(path)
+            return
+        except (OSError, RuntimeError, urllib.error.URLError) as error:
+            temporary.unlink(missing_ok=True)
+            if attempt == DOWNLOAD_ATTEMPTS:
+                raise RuntimeError(
+                    f"download failed after {DOWNLOAD_ATTEMPTS} attempts: {url}"
+                ) from error
+            delay = RETRY_BACKOFF_SECONDS * 2 ** (attempt - 1)
+            print(
+                f"download attempt {attempt}/{DOWNLOAD_ATTEMPTS} failed for "
+                f"{path.relative_to(ROOT)}; retrying in {delay}s: {error}",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
 
 
-def checksum_matches(path: Path) -> bool:
-    relative = path.relative_to(ROOT).as_posix()
-    expected = CHECKSUMS.get(relative)
-    if expected is None:
-        return path.exists()
+def checksum_matches(path: Path, expected_path: Path | None = None) -> bool:
+    expected = expected_checksum(expected_path or path)
     digest = hashlib.new(expected["algorithm"])
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -114,14 +148,17 @@ def checksum_matches(path: Path) -> bool:
 def decompress(source: Path, target: Path) -> None:
     if target.exists() and checksum_matches(target):
         return
-    target.unlink(missing_ok=True)
     temporary = target.with_suffix(target.suffix + ".tmp")
-    with gzip.open(source, "rb") as compressed, temporary.open("wb") as output:
-        shutil.copyfileobj(compressed, output)
-    temporary.replace(target)
-    if not checksum_matches(target):
-        target.unlink(missing_ok=True)
-        raise RuntimeError(f"decompressed checksum mismatch: {target}")
+    temporary.unlink(missing_ok=True)
+    try:
+        with gzip.open(source, "rb") as compressed, temporary.open("wb") as output:
+            shutil.copyfileobj(compressed, output)
+        if not checksum_matches(temporary, expected_path=target):
+            raise RuntimeError(f"decompressed checksum mismatch: {target}")
+        temporary.replace(target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def extract_benchmark_inputs(archive_path: Path) -> None:

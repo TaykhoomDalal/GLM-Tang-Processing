@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
+import shutil
 import subprocess
 import sys
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -19,8 +20,13 @@ from pyfaidx import Fasta
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from common import edit_distance, onehot_to_sequences, sha256
-from coordinate_mapping import extract_sequence, reverse_complement
+from scripts.common import (
+    edit_distance,
+    load_manifest,
+    onehot_to_sequences,
+    sha256,
+)
+from scripts.coordinate_mapping import extract_sequence, reverse_complement
 
 
 PRIMARY_CHROMS = {f"chr{chrom}" for chrom in range(1, 23)} | {
@@ -77,9 +83,406 @@ def assert_array_equal(left, right, message: str) -> None:
         raise AssertionError(message)
 
 
-def verify_manifest() -> None:
-    manifest = json.loads((ROOT / "output_manifest.json").read_text())
-    for relative, expected in manifest.items():
+def require_keys(value: dict, required: set[str], path: str) -> None:
+    missing = required - set(value)
+    if missing:
+        raise AssertionError(f"{path}: missing keys {sorted(missing)}")
+
+
+def string_list(value, path: str) -> list[str]:
+    if not isinstance(value, list) or any(
+        not isinstance(item, str) or not item for item in value
+    ):
+        raise AssertionError(f"{path}: expected a list of non-empty strings")
+    if len(value) != len(set(value)):
+        raise AssertionError(f"{path}: duplicate columns are not allowed")
+    return value
+
+
+def validate_manifest_contracts(manifest: dict) -> None:
+    if not isinstance(manifest, dict):
+        raise AssertionError("manifest.json: root must be an object")
+    require_keys(
+        manifest,
+        {"sources", "outputs", "contracts"},
+        "manifest.json",
+    )
+    if not isinstance(manifest["sources"], dict) or not manifest["sources"]:
+        raise AssertionError("manifest.json.sources: expected a non-empty object")
+    if not isinstance(manifest["outputs"], dict) or not manifest["outputs"]:
+        raise AssertionError("manifest.json.outputs: expected a non-empty object")
+    contract = manifest["contracts"]
+    if not isinstance(contract, dict):
+        raise AssertionError("manifest.json.contracts: expected an object")
+    require_keys(
+        contract,
+        {"version", "shared", "tasks"},
+        "manifest.json.contracts",
+    )
+    if contract["version"] != 2:
+        raise AssertionError("manifest.json.contracts: expected schema version 2")
+    outputs = manifest["outputs"]
+
+    shared = contract["shared"]
+    if not isinstance(shared, dict):
+        raise AssertionError("manifest.json.contracts.shared: expected an object")
+    require_keys(
+        shared,
+        {"split_values", "sequence_rule", "coordinate_rule", "identifier_rule"},
+        "manifest.json.contracts.shared",
+    )
+    if shared["split_values"] != ["train", "val", "test"]:
+        raise AssertionError("manifest.json.contracts.shared.split_values changed")
+    for key in ("sequence_rule", "coordinate_rule", "identifier_rule"):
+        if not isinstance(shared[key], str) or not shared[key]:
+            raise AssertionError(f"manifest.json.contracts.shared.{key}: expected text")
+
+    tasks = contract["tasks"]
+    if not isinstance(tasks, dict) or not tasks:
+        raise AssertionError("manifest.json.contracts.tasks: expected a non-empty object")
+    for task_name, task in tasks.items():
+        task_path = f"manifest.json.contracts.tasks.{task_name}"
+        if not isinstance(task, dict):
+            raise AssertionError(f"{task_path}: expected an object")
+        require_keys(
+            task,
+            {"input_columns", "target_column", "target_definition", "identifiers"},
+            task_path,
+        )
+        if "group_columns" in task:
+            raise AssertionError(
+                f"{task_path}.group_columns is ambiguous; use identifiers fields"
+            )
+        input_columns = string_list(
+            task["input_columns"], f"{task_path}.input_columns"
+        )
+        if not input_columns:
+            raise AssertionError(f"{task_path}.input_columns: cannot be empty")
+        if not isinstance(task["target_column"], str) or not task["target_column"]:
+            raise AssertionError(f"{task_path}.target_column: expected text")
+        if not isinstance(task["target_definition"], str) or not task["target_definition"]:
+            raise AssertionError(f"{task_path}.target_definition: expected text")
+
+        identifiers = task["identifiers"]
+        if not isinstance(identifiers, dict):
+            raise AssertionError(f"{task_path}.identifiers: expected an object")
+        require_keys(
+            identifiers,
+            {
+                "example_id_column",
+                "stratification_columns",
+                "leakage_group_columns",
+                "bootstrap_unit_columns",
+            },
+            f"{task_path}.identifiers",
+        )
+        for key in (
+            "stratification_columns",
+            "leakage_group_columns",
+            "bootstrap_unit_columns",
+        ):
+            string_list(identifiers[key], f"{task_path}.identifiers.{key}")
+        if not identifiers["bootstrap_unit_columns"]:
+            raise AssertionError(
+                f"{task_path}.identifiers.bootstrap_unit_columns: cannot be empty"
+            )
+        if (
+            not isinstance(identifiers["example_id_column"], str)
+            or not identifiers["example_id_column"]
+        ):
+            raise AssertionError(
+                f"{task_path}.identifiers.example_id_column: expected text"
+            )
+        strata = set(identifiers["stratification_columns"])
+        grouped_units = set(identifiers["leakage_group_columns"]) | set(
+            identifiers["bootstrap_unit_columns"]
+        )
+        if strata & grouped_units:
+            raise AssertionError(
+                f"{task_path}.identifiers: strata and grouped units overlap"
+            )
+
+        output = ROOT / task_name / "data.parquet"
+        if not output.is_file():
+            raise AssertionError(f"{task_path}: missing primary output {output}")
+        primary_relative = output.relative_to(ROOT).as_posix()
+        if primary_relative not in outputs:
+            raise AssertionError(f"{task_path}: primary output is absent from manifest")
+        columns = set(pq.read_schema(output).names)
+        referenced = (
+            input_columns
+            + [task["target_column"], identifiers["example_id_column"]]
+            + identifiers["stratification_columns"]
+            + identifiers["leakage_group_columns"]
+            + identifiers["bootstrap_unit_columns"]
+        )
+        for key in (
+            "serialized_input_column",
+            "target_mask_column",
+            "target_mean_column",
+            "raw_target_column",
+            "derived_sequence_column",
+        ):
+            if key in task:
+                if not isinstance(task[key], str) or not task[key]:
+                    raise AssertionError(f"{task_path}.{key}: expected text")
+                referenced.append(task[key])
+        for key in ("exclude_from_features", "derived_sequence_columns"):
+            if key in task:
+                referenced.extend(string_list(task[key], f"{task_path}.{key}"))
+        leakage_flag = identifiers.get("leakage_flag_column")
+        if identifiers["leakage_group_columns"]:
+            if not isinstance(leakage_flag, str) or not leakage_flag:
+                raise AssertionError(
+                    f"{task_path}.identifiers.leakage_flag_column: expected text"
+                )
+            referenced.append(leakage_flag)
+        elif leakage_flag is not None:
+            raise AssertionError(
+                f"{task_path}.identifiers: leakage flag requires leakage groups"
+            )
+        missing_columns = set(referenced) - columns
+        if missing_columns:
+            raise AssertionError(
+                f"{task_path}: columns absent from {output.name}: "
+                f"{sorted(missing_columns)}"
+            )
+
+        if identifiers["leakage_group_columns"]:
+            group_columns = identifiers["leakage_group_columns"]
+            frame = pd.read_parquet(
+                output,
+                columns=["split", *group_columns, leakage_flag],
+            )
+            expected = (
+                frame.groupby(group_columns, dropna=False)["split"]
+                .transform("nunique")
+                .gt(1)
+            )
+            assert_array_equal(
+                frame[leakage_flag],
+                expected,
+                f"{task_name}: leakage flag differs from contract groups",
+            )
+
+        configs = task.get("configs")
+        if configs is not None:
+            if not isinstance(configs, dict) or not configs:
+                raise AssertionError(f"{task_path}.configs: expected an object")
+            default_config = task.get("default_config")
+            if default_config not in configs:
+                raise AssertionError(
+                    f"{task_path}.default_config: must name a declared config"
+                )
+            config_paths = set()
+            for config_name, config in configs.items():
+                config_path = f"{task_path}.configs.{config_name}"
+                if not isinstance(config, dict):
+                    raise AssertionError(f"{config_path}: expected an object")
+                require_keys(
+                    config,
+                    {"path", "window_length", "rows"},
+                    config_path,
+                )
+                if (
+                    not isinstance(config["path"], str)
+                    or not config["path"]
+                    or not isinstance(config["window_length"], int)
+                    or config["window_length"] <= 0
+                    or not isinstance(config["rows"], int)
+                    or config["rows"] <= 0
+                ):
+                    raise AssertionError(f"{config_path}: invalid path/length/rows")
+                if config["path"] in config_paths:
+                    raise AssertionError(f"{config_path}: duplicate output path")
+                config_paths.add(config["path"])
+                config_output = ROOT / task_name / config["path"]
+                if not config_output.resolve().is_relative_to(
+                    (ROOT / task_name).resolve()
+                ):
+                    raise AssertionError(f"{config_path}: unsafe path")
+                parquet = pq.ParquetFile(config_output)
+                if parquet.metadata.num_rows != config["rows"]:
+                    raise AssertionError(f"{config_path}: row count differs")
+                relative_output = config_output.relative_to(ROOT).as_posix()
+                if relative_output not in outputs:
+                    raise AssertionError(
+                        f"{config_path}: output is absent from manifest records"
+                    )
+                lengths = pq.read_table(
+                    config_output,
+                    columns=["window_length"],
+                )["window_length"].unique().to_pylist()
+                if lengths != [config["window_length"]]:
+                    raise AssertionError(f"{config_path}: window length differs")
+                source_config = config.get("source_config")
+                if source_config is not None:
+                    if source_config not in configs or source_config == config_name:
+                        raise AssertionError(f"{config_path}: invalid source_config")
+                    row_filter = config.get("row_filter")
+                    if not isinstance(row_filter, dict):
+                        raise AssertionError(f"{config_path}.row_filter: expected object")
+                    require_keys(
+                        row_filter,
+                        {"column", "equals"},
+                        f"{config_path}.row_filter",
+                    )
+                    if (
+                        not isinstance(row_filter["column"], str)
+                        or not row_filter["column"]
+                    ):
+                        raise AssertionError(
+                            f"{config_path}.row_filter.column: expected text"
+                        )
+
+    cagi = tasks["cagi-variant-effect"]
+    cagi_evaluator = cagi.get("evaluator")
+    if not isinstance(cagi_evaluator, dict):
+        raise AssertionError("cagi-variant-effect.evaluator: expected an object")
+    require_keys(
+        cagi_evaluator,
+        {
+            "split",
+            "metric",
+            "included_regulators",
+            "cell_line_by_regulator",
+            "summary_groups",
+        },
+        "cagi-variant-effect.evaluator",
+    )
+    regulators = string_list(
+        cagi_evaluator["included_regulators"],
+        "cagi-variant-effect.evaluator.included_regulators",
+    )
+    if (
+        cagi_evaluator["split"] not in shared["split_values"]
+        or not isinstance(cagi_evaluator["metric"], str)
+        or not cagi_evaluator["metric"]
+    ):
+        raise AssertionError("CAGI evaluator split or metric is invalid")
+    cell_lines = cagi_evaluator["cell_line_by_regulator"]
+    summaries = cagi_evaluator["summary_groups"]
+    if not isinstance(cell_lines, dict) or set(cell_lines) != set(regulators):
+        raise AssertionError("CAGI evaluator cell-line mapping differs from strata")
+    if any(not isinstance(value, str) or not value for value in cell_lines.values()):
+        raise AssertionError("CAGI evaluator cell-line values must be text")
+    if not isinstance(summaries, dict) or not summaries:
+        raise AssertionError("CAGI evaluator summary_groups: expected an object")
+    summarized = []
+    for name, values in summaries.items():
+        if not isinstance(name, str) or not name:
+            raise AssertionError("CAGI evaluator summary group name is invalid")
+        summarized.extend(
+            string_list(values, f"CAGI evaluator summary_groups.{name}")
+        )
+    if sorted(summarized) != sorted(regulators):
+        raise AssertionError("CAGI evaluator summary groups must partition regulators")
+    default_cagi = cagi["configs"][cagi["default_config"]]
+    if "source_config" not in default_cagi or "row_filter" not in default_cagi:
+        raise AssertionError("CAGI default config must declare its source and filter")
+    notebook_window = cagi.get("notebook_window_length")
+    notebook_configs = [
+        config
+        for config in cagi["configs"].values()
+        if "source_config" not in config
+        and config["window_length"] == notebook_window
+    ]
+    if not isinstance(notebook_window, int) or len(notebook_configs) != 1:
+        raise AssertionError("CAGI notebook window must name one base config")
+    cagi_card = (ROOT / "cagi-variant-effect/HF_DATASET_CARD.md").read_text()
+    for config_name in cagi["configs"]:
+        if (
+            f"config_name: {config_name}" not in cagi_card
+            or f"path: {config_name}.parquet" not in cagi_card
+        ):
+            raise AssertionError(
+                f"CAGI HF card config {config_name} differs from output manifest"
+            )
+
+    splicing = tasks["alternative-splicing"]
+    tissues = string_list(
+        splicing.get("tissue_order"),
+        "alternative-splicing.tissue_order",
+    )
+    transform = splicing.get("target_transform")
+    evaluator = splicing.get("evaluator")
+    validation_filter = splicing.get("validation_filter")
+    if not isinstance(transform, dict):
+        raise AssertionError("alternative-splicing.target_transform: expected object")
+    require_keys(
+        transform,
+        {"kind", "missing_value", "percentage_scale", "clip_epsilon"},
+        "alternative-splicing.target_transform",
+    )
+    if (
+        transform["kind"] != "psi_logit_deviation_from_mean"
+        or not isinstance(transform["missing_value"], (int, float))
+        or not isinstance(transform["percentage_scale"], (int, float))
+        or transform["percentage_scale"] <= 0
+        or not isinstance(transform["clip_epsilon"], (int, float))
+        or not 0 < transform["clip_epsilon"] < 0.5
+    ):
+        raise AssertionError("alternative-splicing.target_transform is invalid")
+    if not isinstance(validation_filter, dict):
+        raise AssertionError("alternative-splicing.validation_filter: expected object")
+    threshold = validation_filter.get("minimum_psi_standard_deviation")
+    if not isinstance(threshold, (int, float)) or threshold < 0:
+        raise AssertionError("alternative-splicing validation threshold is invalid")
+    if not isinstance(evaluator, dict):
+        raise AssertionError("alternative-splicing.evaluator: expected object")
+    require_keys(
+        evaluator,
+        {
+            "split",
+            "metric",
+            "minimum_observed_tissues",
+            "minimum_max_absolute_psi_deviation",
+            "require_label_mask",
+        },
+        "alternative-splicing.evaluator",
+    )
+    if (
+        evaluator["split"] not in shared["split_values"]
+        or not isinstance(evaluator["metric"], str)
+        or not evaluator["metric"]
+        or not isinstance(evaluator["minimum_observed_tissues"], int)
+        or evaluator["minimum_observed_tissues"] <= 0
+        or not isinstance(
+            evaluator["minimum_max_absolute_psi_deviation"],
+            (int, float),
+        )
+        or evaluator["minimum_max_absolute_psi_deviation"] < 0
+        or evaluator["require_label_mask"] is not True
+    ):
+        raise AssertionError("alternative-splicing.evaluator is invalid")
+    splicing_schema = pq.read_schema(ROOT / "alternative-splicing/data.parquet")
+    for column in (splicing["target_column"], splicing["target_mask_column"]):
+        field_type = splicing_schema.field(column).type
+        if getattr(field_type, "list_size", None) != len(tissues):
+            raise AssertionError(
+                f"alternative-splicing.{column}: vector length differs from tissue order"
+            )
+    for key in ("target_mask_rule", "evaluation_mask_rule"):
+        if not isinstance(splicing.get(key), str) or not splicing[key]:
+            raise AssertionError(f"alternative-splicing.{key}: expected text")
+    for document in (
+        ROOT / "alternative-splicing/README.md",
+        ROOT / "alternative-splicing/HF_DATASET_CARD.md",
+    ):
+        text = document.read_text()
+        position = -1
+        for index, tissue in enumerate(tissues):
+            marker = f"{index:2d}  {tissue}"
+            position = text.find(marker, position + 1)
+            if position < 0:
+                raise AssertionError(
+                    f"{document}: tissue order differs from task contract"
+                )
+    print("manifest contracts: schema and identifier semantics match")
+
+
+def verify_manifest(manifest: dict) -> None:
+    for relative, expected in manifest["outputs"].items():
         path = ROOT / relative
         if not path.exists():
             raise FileNotFoundError(path)
@@ -112,7 +515,7 @@ def verify_manifest() -> None:
                 }
             if datasets != expected["datasets"]:
                 raise AssertionError(f"{relative}: HDF5 schema changed")
-    print("release manifest: all output hashes and schemas match")
+    print("manifest outputs: all hashes and schemas match")
 
 
 def verify_lenti() -> None:
@@ -464,8 +867,11 @@ def verify_chip() -> None:
             "coordinates_available",
         ]
     ].drop_duplicates("source_id")
-    with tempfile.TemporaryDirectory() as temporary:
-        temporary = Path(temporary)
+    verification_root = ROOT / ".verification"
+    temporary = verification_root / f"chip-liftover-{os.getpid()}"
+    shutil.rmtree(temporary, ignore_errors=True)
+    temporary.mkdir(parents=True)
+    try:
         source_bed = temporary / "source-centers.bed"
         lifted_bed = temporary / "lifted.bed"
         unmapped_bed = temporary / "unmapped.bed"
@@ -526,6 +932,12 @@ def verify_chip() -> None:
                 or row.liftover_match_count != len(candidates)
             ):
                 raise AssertionError("ChIP strict center liftover differs")
+    finally:
+        shutil.rmtree(temporary)
+        try:
+            verification_root.rmdir()
+        except OSError:
+            pass
 
     for row in data.drop_duplicates(
         ["chrom", "start", "end", "strand", "sequence"]
@@ -561,8 +973,10 @@ def cagi_sources() -> dict[str, tuple[float, float]]:
     return sources
 
 
-def cagi_expected_order(hg19: Fasta) -> list[str]:
+def cagi_expected_order(hg19: Fasta, window_length: int) -> list[str]:
     expected = []
+    half_window = window_length // 2
+    variant_index = half_window - 1
     root = ROOT / "cagi-variant-effect/input_data/raw"
     for filename in CAGI_SOURCE_FILES:
         source_set, regulator = filename.removesuffix(".tsv").split("_", 1)
@@ -571,15 +985,28 @@ def cagi_expected_order(hg19: Fasta) -> list[str]:
             chrom = f"chr{row[0]}"
             pos = int(row[1])
             ref, alt = row[2], row[3]
-            sequence = str(hg19[chrom][pos - 2048 : pos + 2048]).upper()
-            if len(sequence) == 4096 and sequence[2047] == ref:
+            sequence = str(
+                hg19[chrom][pos - half_window : pos + half_window]
+            ).upper()
+            if len(sequence) == window_length and sequence[variant_index] == ref:
                 expected.append(
                     f"{chrom}:{pos}:{ref}:{alt}:{regulator}:{source_set}"
                 )
     return expected
 
 
-def verify_cagi() -> None:
+def verify_cagi(contract: dict) -> None:
+    configs = contract["configs"]
+    evaluator = contract["evaluator"]
+    base_configs = {
+        name: config
+        for name, config in configs.items()
+        if "source_config" not in config
+    }
+    retained_row_counts = {config["rows"] for config in base_configs.values()}
+    if len(retained_row_counts) != 1:
+        raise AssertionError("CAGI base config row counts differ")
+    retained_rows = retained_row_counts.pop()
     hg19 = Fasta(
         str(ROOT / "reference_data/hg19.fa"),
         as_raw=True,
@@ -591,24 +1018,27 @@ def verify_cagi() -> None:
         sequence_always_upper=True,
     )
     sources = cagi_sources()
-    expected_order = cagi_expected_order(hg19)
-    if len(expected_order) != 18_442:
+    expected_order = cagi_expected_order(
+        hg19,
+        contract["notebook_window_length"],
+    )
+    if len(expected_order) != retained_rows:
         raise AssertionError("CAGI independent retained-row count differs")
-    all_paths = [
-        ROOT / f"cagi-variant-effect/data-{length}-all.parquet"
-        for length in (230, 512, 998, 4096, 5994)
-    ]
-    for path in all_paths:
+    all_data = {}
+    for config_name, config in base_configs.items():
+        path = ROOT / "cagi-variant-effect" / config["path"]
         data = pd.read_parquet(path)
-        length = int(data["window_length"].iloc[0])
-        if len(data) != 18_442 or not data["source_index"].equals(
+        length = config["window_length"]
+        if len(data) != config["rows"] or not data["source_index"].equals(
             pd.Series(np.arange(len(data)), dtype=np.int64)
         ):
             raise AssertionError(f"{path.name}: row identity/order differs")
         assert_array_equal(
             data["example_id"], expected_order, f"{path.name}: archive order differs"
         )
-        expected_membership = data["regulator"].isin({"LDLR", "SORT1", "F9", "PKLR"})
+        expected_membership = data["regulator"].isin(
+            evaluator["included_regulators"]
+        )
         assert_array_equal(
             data["evaluation_included"],
             expected_membership,
@@ -648,39 +1078,58 @@ def verify_cagi() -> None:
                 + row.hg38_sequence[row.variant_index + 1 :]
             ):
                 raise AssertionError(f"{path.name}: hg38 allele differs")
-    default = pd.read_parquet(ROOT / "cagi-variant-effect/data.parquet")
-    official = pd.read_parquet(all_paths[0])
+        all_data[config_name] = data
+
+    default_name = contract["default_config"]
+    default_config = configs[default_name]
+    default = pd.read_parquet(
+        ROOT / "cagi-variant-effect" / default_config["path"]
+    )
+    official = all_data[default_config["source_config"]]
+    row_filter = default_config["row_filter"]
     official = official[
-        official["regulator"].isin({"LDLR", "SORT1", "F9", "PKLR"})
+        official[row_filter["column"]].eq(row_filter["equals"])
     ].reset_index(drop=True)
     pd.testing.assert_frame_equal(default, official, check_exact=True)
-    h5_path = ROOT / "cagi-variant-effect/processed_data/4096/CAGI_onehot.h5"
-    full_4096 = pd.read_parquet(all_paths[3])
+    notebook_window = contract["notebook_window_length"]
+    h5_path = (
+        ROOT
+        / f"cagi-variant-effect/processed_data/{notebook_window}/CAGI_onehot.h5"
+    )
+    notebook_configs = [
+        name
+        for name, config in base_configs.items()
+        if config["window_length"] == notebook_window
+    ]
+    if len(notebook_configs) != 1:
+        raise AssertionError("CAGI notebook window must map to one base config")
+    full_notebook = all_data[notebook_configs[0]]
     with h5py.File(h5_path) as source:
-        for start in range(0, len(full_4096), 128):
-            end = min(start + 128, len(full_4096))
-            rows = full_4096.iloc[start:end]
+        for start in range(0, len(full_notebook), 128):
+            end = min(start + 128, len(full_notebook))
+            rows = full_notebook.iloc[start:end]
             assert_array_equal(
                 onehot_to_sequences(source["ref"][start:end]),
                 rows["sequence"],
-                "CAGI 4096 reference one-hot differs",
+                "CAGI notebook reference one-hot differs",
             )
             assert_array_equal(
                 onehot_to_sequences(source["alt"][start:end]),
                 rows["alt_sequence"],
-                "CAGI 4096 alternate one-hot differs",
+                "CAGI notebook alternate one-hot differs",
             )
     print("CAGI: all model windows, targets, alleles, and hg38 metadata match")
 
 
-def logit(values: np.ndarray) -> np.ndarray:
-    values = np.clip(values, 1e-5, 1 - 1e-5)
+def logit(values: np.ndarray, epsilon: float) -> np.ndarray:
+    values = np.clip(values, epsilon, 1 - epsilon)
     return np.log(values) - np.log(1 - values)
 
 
-def verify_splicing() -> None:
-    contract = json.loads((ROOT / "task_contracts.json").read_text())
-    tissues = contract["tasks"]["alternative-splicing"]["tissue_order"]
+def verify_splicing(contract: dict) -> None:
+    tissues = contract["tissue_order"]
+    transform = contract["target_transform"]
+    evaluator = contract["evaluator"]
     data = pd.read_parquet(ROOT / "alternative-splicing/data.parquet")
     hg38 = Fasta(
         str(ROOT / "reference_data/hg38.fa"),
@@ -711,13 +1160,13 @@ def verify_splicing() -> None:
                 rows["example_id"], source["exon_id"].astype(str), "splice IDs"
             )
             psi = source[tissues].to_numpy(float)
-            psi[psi == -1] = np.nan
+            psi[psi == transform["missing_value"]] = np.nan
             mean = np.nanmean(psi, axis=1)[:, None]
             if np.mean(mean) > 1:
-                psi /= 100
-                mean /= 100
-            target = logit(psi)
-            mean_logit = logit(mean)
+                psi /= transform["percentage_scale"]
+                mean /= transform["percentage_scale"]
+            target = logit(psi, transform["clip_epsilon"])
+            mean_logit = logit(mean, transform["clip_epsilon"])
             delta = target - mean_logit
             assert_array_equal(
                 np.stack(rows["label"]), delta, "splice targets differ"
@@ -729,6 +1178,22 @@ def verify_splicing() -> None:
             )
             assert_array_equal(
                 rows["target_mean_logit"], mean_logit[:, 0], "splice means differ"
+            )
+            observed = np.sum(np.isfinite(delta), axis=1)
+            maximum_delta_psi = np.nanmax(
+                np.abs(1 / (1 + np.exp(-target)) - 1 / (1 + np.exp(-mean_logit))),
+                axis=1,
+            )
+            expected_evaluation = (
+                observed >= evaluator["minimum_observed_tissues"]
+            ) & (
+                maximum_delta_psi
+                >= evaluator["minimum_max_absolute_psi_deviation"]
+            )
+            assert_array_equal(
+                rows["evaluation_included"],
+                expected_evaluation,
+                "splice evaluation filter differs",
             )
             for local_index, row in enumerate(rows.itertuples(index=False)):
                 acceptor = extract_sequence(
@@ -916,11 +1381,14 @@ def verify_eclip() -> None:
 
 
 def main() -> None:
-    verify_manifest()
+    manifest = load_manifest()
+    validate_manifest_contracts(manifest)
+    verify_manifest(manifest)
+    contracts = manifest["contracts"]["tasks"]
     verify_lenti()
     verify_chip()
-    verify_cagi()
-    verify_splicing()
+    verify_cagi(contracts["cagi-variant-effect"])
+    verify_splicing(contracts["alternative-splicing"])
     verify_insert()
     verify_eclip()
 

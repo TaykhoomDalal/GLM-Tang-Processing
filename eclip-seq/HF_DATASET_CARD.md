@@ -110,10 +110,10 @@ AUPR independently for each RBP.
 | `rbp` | RNA-binding protein defining the task. |
 | `cell_line` | Always `K562`. |
 | `chrom`, `start`, `end`, `strand` | Selected zero-based, half-open exact hg38 sequence match. |
-| `coordinate_match_count` | Number of distinct genome-wide exact hg38 loci. |
-| `primary_match_count` | Number of exact hits on chr1–22, X, Y, or M. |
-| `nonprimary_match_count` | Number of exact hits on alternate/random/unplaced contigs. |
-| `coordinates_unique` | Whether the sequence has exactly one genome-wide exact locus. |
+| `coordinate_match_count` | Number of distinct exact hg38 loci reported by the pinned minimap2 invocation. |
+| `primary_match_count` | Number of reported exact hits on chr1–22, X, Y, or M. |
+| `nonprimary_match_count` | Number of reported exact hits on alternate/random/unplaced contigs. |
+| `coordinates_unique` | Whether minimap2 reported exactly one exact locus. |
 | `selected_coordinates_unique` | Whether the preferred primary/non-primary candidate tier contains one locus. |
 | `contig_class` | `primary` or `nonprimary` for the selected locus. |
 | `coordinate_resolution` | Exact-match selection method and selected-tier ambiguity. |
@@ -124,12 +124,17 @@ AUPR independently for each RBP.
 
 ## Coordinate ambiguity
 
-All 120,599 unique sequences have at least one exact hg38 match.
+All 120,599 unique sequences have at least one exact hg38 match reported by
+the pinned minimap2 command.
 
-- 3,620 rows have multiple genome-wide exact loci.
+- 3,620 rows have multiple minimap2-reported exact loci.
 - 123 rows remain ambiguous within the preferred candidate tier.
 - The selected locus is deterministic, but `coordinates_unique` should be
   checked before treating it as the historical experimental locus.
+
+These counts describe the exact alignments emitted with the pinned minimap2
+options (`-x sr -N 100 --secondary=yes -p 0 -c`). They are not claimed to be a
+mathematically exhaustive enumeration of every exact occurrence in hg38.
 
 No sequence is modified during coordinate annotation.
 
@@ -141,11 +146,11 @@ without replacing the released benchmark split.
 
 ## Processing and verification
 
-The HDF5 byte checks, channel validation, global exact-hit accounting,
-coordinate re-extraction, row-order verification, and release hashes are
-available at:
+The HDF5 byte checks, channel validation, minimap2-reported exact-hit
+accounting, coordinate re-extraction, row-order verification, and release
+contract are embedded in the root manifest available at:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main/eclip-seq
+https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
 
 ## Sources and citation
 
@@ -162,4 +167,3 @@ https://doi.org/10.1038/nmeth.3810
 The Tang archive is CC BY 4.0. ENCODE data retain ENCODE's data-use and
 attribution policy. No separate license is assigned to the undocumented
 auxiliary HDF5 channels.
-

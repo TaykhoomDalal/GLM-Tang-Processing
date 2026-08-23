@@ -13,8 +13,8 @@ from openpyxl import load_workbook
 from pyfaidx import Fasta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import edit_distance, onehot_to_sequences
-from coordinate_mapping import extract_sequence
+from scripts.common import edit_distance, onehot_to_sequences
+from scripts.coordinate_mapping import extract_sequence
 
 
 FOLDS = {"train": range(1, 9), "val": (9,), "test": (10,)}

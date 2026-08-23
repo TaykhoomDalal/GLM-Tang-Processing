@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import hashlib
-import json
+import sys
 import tarfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts.common import load_manifest
+
+
 ARCHIVE_PREFIXES = {
     "data/lenti_MPRA/": ROOT / "lenti-mpra/input_data",
     "data/chip/": ROOT / "chip-seq/input_data",
@@ -38,8 +42,8 @@ def compare_member(archive_file, local_path: Path, size: int) -> None:
 
 
 def verify_checksums() -> None:
-    checksums = json.loads((ROOT / "source_checksums.json").read_text())
-    for relative, expected in checksums.items():
+    sources = load_manifest()["sources"]
+    for relative, expected in sources.items():
         path = ROOT / relative
         actual = digest(path, expected["algorithm"])
         if actual != expected["digest"]:
@@ -82,9 +86,8 @@ def verify_tang_inputs() -> None:
 def main() -> None:
     verify_checksums()
     verify_tang_inputs()
-    print("source checksums and Tang archive inputs match")
+    print("manifest source checksums and Tang archive inputs match")
 
 
 if __name__ == "__main__":
     main()
-

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 from pathlib import Path
 
@@ -10,6 +11,12 @@ import pandas as pd
 
 
 BASES = np.array([b"A", b"C", b"G", b"T"], dtype="S1")
+
+
+def load_manifest() -> dict:
+    return json.loads(
+        (Path(__file__).resolve().parents[1] / "manifest.json").read_text()
+    )
 
 
 def edit_distance(left: str, right: str) -> int:

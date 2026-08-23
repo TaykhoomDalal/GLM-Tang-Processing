@@ -1,3 +1,5 @@
+"""Shared exact-alignment and liftover helpers."""
+
 from __future__ import annotations
 
 import os
@@ -46,6 +48,7 @@ def exact_coordinates(
     work_dir: Path,
     assembly: str,
 ) -> pd.DataFrame:
+    """Return exact alignments emitted by minimap2, not exhaustive occurrence counts."""
     work_dir.mkdir(parents=True, exist_ok=True)
     query_path = work_dir / f"queries-{assembly}.fa"
     paf_path = work_dir / f"alignments-{assembly}.paf"

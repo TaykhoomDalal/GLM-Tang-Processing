@@ -16,8 +16,8 @@ import pandas as pd
 from pyfaidx import Fasta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import assert_h5_equal, copy_exact, edit_distance, onehot_to_sequences
-from coordinate_mapping import (
+from scripts.common import assert_h5_equal, copy_exact, edit_distance, onehot_to_sequences
+from scripts.coordinate_mapping import (
     chromosome_key,
     extract_sequence,
     liftover_centers,

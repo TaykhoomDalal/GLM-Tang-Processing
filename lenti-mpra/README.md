@@ -31,13 +31,15 @@ despite the paper Methods text describing 70/10/20.
 
 Table S3 coordinates may span more than 200 hg38 bases because the assembly
 interval can contain insertions. They do not change the fixed 200-nt assayed
-core.
+core. Table S3 supplies one author-assigned locus per row; it is not evidence
+that the sequence is unique in the genome. Of 639,180 reporter cores, 638,016
+match the oriented hg38 interval exactly. The remaining 1,164 rows contain
+2,040 total edit operations.
 
-All columns and Arrow types are pinned in `../output_manifest.json`.
+All columns and Arrow types are pinned under `outputs` in `../manifest.json`.
 
 ## Sources and license
 
 - Tang archive: Zenodo 11583224, CC BY 4.0
 - Agarwal et al. supplementary release: Zenodo 10558183, CC BY 4.0
 - Agarwal et al., <https://doi.org/10.1038/s41586-024-08430-9>
-

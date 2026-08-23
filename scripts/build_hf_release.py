@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 import subprocess
 import sys
@@ -58,6 +57,7 @@ def record(path: Path) -> dict:
 def clean_parquets(directory: Path) -> None:
     for path in directory.glob("*.parquet"):
         path.unlink()
+    (directory / "release_manifest.json").unlink(missing_ok=True)
 
 
 def split_release(task: str, target: Path) -> dict:
@@ -105,17 +105,12 @@ def main() -> None:
         [sys.executable, str(ROOT / "scripts/verify_outputs.py")],
         check=True,
     )
-    commit = subprocess.check_output(
-        ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-        text=True,
-    ).strip()
     if subprocess.run(
         ["git", "-C", str(ROOT), "diff", "HEAD", "--quiet", "--"],
         check=False,
     ).returncode:
         raise RuntimeError("processing repository has staged or unstaged modifications")
 
-    source_manifest = json.loads((ROOT / "source_checksums.json").read_text())
     for task, directory in TASKS.items():
         target = args.output / directory
         target.mkdir(parents=True, exist_ok=True)
@@ -126,19 +121,6 @@ def main() -> None:
             else split_release(task, target)
         )
         copy(ROOT / task / "HF_DATASET_CARD.md", target / "README.md")
-        manifest = {
-            "processing_repository": "TaykhoomDalal/GLM-Tang-Processing",
-            "processing_commit": commit,
-            "paper_doi": "10.1186/s13059-025-03674-8",
-            "source_manifest_sha256": sha256(ROOT / "source_checksums.json"),
-            "task_contract_sha256": sha256(ROOT / "task_contracts.json"),
-            "files": files,
-        }
-        temporary = target / "release_manifest.json.tmp"
-        temporary.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-        )
-        temporary.replace(target / "release_manifest.json")
     print(f"built six verified Hugging Face releases under {args.output}")
 
 

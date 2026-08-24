@@ -1,5 +1,7 @@
-List of packages in environment: "/home/t-tdalal/miniforge3/envs/glm-tang-processing"
-
+# This file may be used to create an environment using:
+# $ mamba create --name <env> --file <this file>
+# platform: linux-64
+@EXPLICIT
 https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
 https://conda.anaconda.org/conda-forge/linux-64/aws-c-auth-0.10.4-hb7a77c6_1.conda
 https://conda.anaconda.org/conda-forge/linux-64/aws-c-cal-0.9.14-h2aa3ae6_4.conda

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import hashlib
 import sys
 import tarfile
@@ -9,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.common import load_manifest
+from scripts.common import chip_peak_sources, load_manifest
 
 
 ARCHIVE_PREFIXES = {
@@ -41,8 +42,8 @@ def compare_member(archive_file, local_path: Path, size: int) -> None:
             raise AssertionError(f"extra content after Tang archive member: {local_path}")
 
 
-def verify_checksums() -> None:
-    sources = load_manifest()["sources"]
+def verify_checksums(manifest: dict) -> None:
+    sources = manifest["sources"]
     for relative, expected in sources.items():
         path = ROOT / relative
         actual = digest(path, expected["algorithm"])
@@ -84,7 +85,12 @@ def verify_tang_inputs() -> None:
 
 
 def main() -> None:
-    verify_checksums()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest", type=Path, default=ROOT / "manifest.json")
+    args = parser.parse_args()
+    manifest = load_manifest(args.manifest)
+    chip_peak_sources(manifest)
+    verify_checksums(manifest)
     verify_tang_inputs()
     print("manifest source checksums and Tang archive inputs match")
 

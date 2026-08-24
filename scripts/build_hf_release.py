@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.common import load_manifest
+from scripts.common import load_manifest, sha256
 
 
 MANIFEST = load_manifest()
@@ -98,7 +98,16 @@ def validate_staging(staging: Path) -> None:
                 raise AssertionError(f"{path}: empty Parquet payload")
 
 
-def git_revision(allow_dirty: bool) -> tuple[str, bool]:
+def parquet_hashes(staging: Path) -> dict[str, str]:
+    return {
+        path.relative_to(staging).as_posix(): sha256(path)
+        for directory in TASKS.values()
+        for path in sorted((staging / directory).iterdir())
+        if path.suffix == ".parquet"
+    }
+
+
+def git_revision() -> str:
     dirty = bool(
         subprocess.run(
             ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all"],
@@ -107,13 +116,10 @@ def git_revision(allow_dirty: bool) -> tuple[str, bool]:
             text=True,
         ).stdout
     )
-    if dirty and not allow_dirty:
-        raise RuntimeError(
-            "processing repository has staged, unstaged, or untracked modifications; "
-            "commit them or pass --allow-dirty for local validation only"
-        )
     if dirty:
-        return PROCESSING_REVISION_PLACEHOLDER, True
+        raise RuntimeError(
+            "processing repository must be clean at HEAD before building a release"
+        )
     revision = subprocess.run(
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
         check=True,
@@ -122,12 +128,14 @@ def git_revision(allow_dirty: bool) -> tuple[str, bool]:
     ).stdout.strip()
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise AssertionError("git did not return a full commit hash")
-    return revision, False
+    return revision
 
 
 def reject_repository_output(output: Path) -> None:
-    if output == ROOT or ROOT.is_relative_to(output):
-        raise ValueError("output must not be the processing repository or its parent")
+    if output == ROOT or output in ROOT.parents or ROOT in output.parents:
+        raise ValueError(
+            "output must be outside and must not contain the processing repository"
+        )
     if output.exists() and not output.is_dir():
         raise ValueError("output must be a directory")
     if output.exists() and any(path.name == ".git" for path in output.rglob(".git")):
@@ -136,7 +144,11 @@ def reject_repository_output(output: Path) -> None:
         )
 
 
-def publish(staging: Path, output: Path) -> None:
+def publish(
+    staging: Path,
+    output: Path,
+    expected_parquet_hashes: dict[str, str],
+) -> None:
     backup = output.parent / f".{output.name}.previous-{os.getpid()}"
     if backup.exists():
         raise FileExistsError(backup)
@@ -146,7 +158,13 @@ def publish(staging: Path, output: Path) -> None:
         moved_existing = True
     try:
         staging.replace(output)
+        validate_staging(output)
+        actual_hashes = parquet_hashes(output)
+        if actual_hashes != expected_parquet_hashes:
+            raise AssertionError("published Hugging Face Parquet hashes changed")
     except Exception:
+        if output.exists():
+            shutil.rmtree(output)
         if moved_existing and not output.exists():
             backup.replace(output)
         raise
@@ -154,28 +172,17 @@ def publish(staging: Path, output: Path) -> None:
         shutil.rmtree(backup)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument(
-        "--allow-dirty",
-        action="store_true",
-        help="allow a local validation build and retain the revision placeholder",
-    )
-    args = parser.parse_args()
-
-    subprocess.run(
-        [sys.executable, str(ROOT / "scripts/verify_outputs.py")],
-        check=True,
-    )
-    revision, placeholder_retained = git_revision(args.allow_dirty)
-
-    requested_output = args.output.expanduser()
+def resolve_output(requested_output: Path) -> Path:
+    requested_output = requested_output.expanduser()
     if requested_output.is_symlink():
         raise ValueError("output must not be a symlink")
     output = requested_output.resolve()
-    output.parent.mkdir(parents=True, exist_ok=True)
     reject_repository_output(output)
+    return output
+
+
+def build_release(output: Path, revision: str) -> None:
+    output.parent.mkdir(parents=True, exist_ok=True)
     staging = output.parent / f".{output.name}.staging-{os.getpid()}"
     if staging.exists():
         raise FileExistsError(staging)
@@ -194,17 +201,28 @@ def main() -> None:
                 revision,
             )
         validate_staging(staging)
-        publish(staging, output)
+        staged_hashes = parquet_hashes(staging)
+        publish(staging, output, staged_hashes)
     finally:
         if staging.exists():
             shutil.rmtree(staging)
-
     print(f"built six cards-plus-Parquet Hugging Face releases under {output}")
-    if placeholder_retained:
-        print(
-            "local validation only: cards retain PROCESSING_RELEASE_COMMIT; "
-            "rebuild from the clean release commit before publishing"
-        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+
+    output = resolve_output(args.output)
+    revision = git_revision()
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/verify_outputs.py")],
+        check=True,
+    )
+    if git_revision() != revision:
+        raise RuntimeError("processing HEAD changed during release verification")
+    build_release(output, revision)
 
 
 if __name__ == "__main__":

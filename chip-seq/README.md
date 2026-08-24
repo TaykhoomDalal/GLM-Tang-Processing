@@ -5,10 +5,11 @@ on a factor-specific ChIP-seq peak or a GM12878 DNase hotspot negative.
 
 ## Published source files
 
-`source_files.json` pins the ten factor peak files from Majdandzic
-Supplementary Table S1 and DNase file `ENCFF235KUD`. Every one of the 187,308
-positive and 187,308 negative rows matches at least one exact source-BED
-candidate.
+The `contracts.tasks.chip-seq.peak_sources` entry in `../manifest.json` pins
+the ten factor peak files from Majdandzic Supplementary Table S1 and DNase
+file `ENCFF235KUD`; their MD5s live in the same manifest's `sources` section.
+Every one of the 187,308 positive and 187,308 negative rows matches at least
+one exact source-BED candidate.
 
 The selected source locus is recorded with its accession, BED line, original
 peak interval, candidate count, and uniqueness. All candidates are retained in

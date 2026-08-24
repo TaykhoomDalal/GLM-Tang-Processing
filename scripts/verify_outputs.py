@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import gzip
-import json
 import os
 import shutil
 import subprocess
@@ -21,6 +21,8 @@ from pyfaidx import Fasta
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.common import (
+    OUTPUT_ALLOWLIST,
+    chip_peak_sources,
     edit_distance,
     load_manifest,
     onehot_to_sequences,
@@ -111,6 +113,14 @@ def validate_manifest_contracts(manifest: dict) -> None:
         raise AssertionError("manifest.json.sources: expected a non-empty object")
     if not isinstance(manifest["outputs"], dict) or not manifest["outputs"]:
         raise AssertionError("manifest.json.outputs: expected a non-empty object")
+    expected_outputs = set(OUTPUT_ALLOWLIST)
+    actual_outputs = set(manifest["outputs"])
+    if actual_outputs != expected_outputs:
+        raise AssertionError(
+            "manifest.json.outputs: closed allowlist mismatch; "
+            f"missing={sorted(expected_outputs - actual_outputs)}, "
+            f"extra={sorted(actual_outputs - expected_outputs)}"
+        )
     contract = manifest["contracts"]
     if not isinstance(contract, dict):
         raise AssertionError("manifest.json.contracts: expected an object")
@@ -140,6 +150,7 @@ def validate_manifest_contracts(manifest: dict) -> None:
     tasks = contract["tasks"]
     if not isinstance(tasks, dict) or not tasks:
         raise AssertionError("manifest.json.contracts.tasks: expected a non-empty object")
+    peak_sources = chip_peak_sources(manifest)
     for task_name, task in tasks.items():
         task_path = f"manifest.json.contracts.tasks.{task_name}"
         if not isinstance(task, dict):
@@ -334,6 +345,19 @@ def validate_manifest_contracts(manifest: dict) -> None:
                         raise AssertionError(
                             f"{config_path}.row_filter.column: expected text"
                         )
+
+    chip_factors = set(
+        pq.read_table(
+            ROOT / "chip-seq/data.parquet",
+            columns=["factor"],
+        )["factor"]
+        .unique()
+        .to_pylist()
+    )
+    if set(peak_sources["positive_files"]) != chip_factors:
+        raise AssertionError(
+            "chip-seq peak source factors differ from the processed task"
+        )
 
     cagi = tasks["cagi-variant-effect"]
     cagi_evaluator = cagi.get("evaluator")
@@ -712,8 +736,8 @@ def candidate_map(
     }
 
 
-def verify_chip() -> None:
-    manifest = json.loads((ROOT / "chip-seq/source_files.json").read_text())
+def verify_chip(manifest: dict) -> None:
+    peak_sources = chip_peak_sources(manifest)
     data = pd.read_parquet(ROOT / "chip-seq/data.parquet")
     hg19 = Fasta(
         str(ROOT / "reference_data/hg19.fa"),
@@ -803,11 +827,11 @@ def verify_chip() -> None:
     }
     for row in unique_sources.itertuples(index=False):
         expected = (
-            manifest["positive_files"][row.factor]
+            peak_sources["positive_files"][row.factor]
             if row.label == 1
-            else manifest["negative_file"]
+            else peak_sources["negative_file"]
         )
-        if row.source_peak_accession != expected["file"]:
+        if row.source_peak_accession != expected["accession"]:
             raise AssertionError("ChIP peak accession differs")
         lines = bed_cache[row.source_peak_accession]
         if row.source_peak_line < 1 or row.source_peak_line > len(lines):
@@ -1381,12 +1405,15 @@ def verify_eclip() -> None:
 
 
 def main() -> None:
-    manifest = load_manifest()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest", type=Path, default=ROOT / "manifest.json")
+    args = parser.parse_args()
+    manifest = load_manifest(args.manifest)
     validate_manifest_contracts(manifest)
     verify_manifest(manifest)
     contracts = manifest["contracts"]["tasks"]
     verify_lenti()
-    verify_chip()
+    verify_chip(manifest)
     verify_cagi(contracts["cagi-variant-effect"])
     verify_splicing(contracts["alternative-splicing"])
     verify_insert()

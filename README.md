@@ -88,7 +88,7 @@ verification scripts.
 | hg19-to-hg38 liftover | [UCSC chain](https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz) | MD5 `35887f73fe5e2231656504d1f6430900` |
 | lentiMPRA design | Agarwal et al. Zenodo [10558183](https://doi.org/10.5281/zenodo.10558183), Tables S3/S6 | MD5 `513cb7678f4ae31634e501c6bcd10474`, `cf9fdf589d60f1d85244e9cd06aa8ae2` |
 | ChIP-seq archive | GradientCorrection Zenodo [7011631](https://doi.org/10.5281/zenodo.7011631) | MD5 `dee49db53a610b52cc55d449d1bb51a9` |
-| ChIP-seq peaks | Majdandzic Table S1 and pinned ENCODE BEDs | Accessions and MD5s in `chip-seq/source_files.json` |
+| ChIP-seq peaks | Majdandzic Table S1 and pinned ENCODE BEDs | Accessions, experiments, paths, and MD5s in `manifest.json` |
 | CAGI assay | GEO [GSE126550](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE126550) | GSM3604135, GSM3604144, GSM3604148, GSM3604152 |
 | ASCOT/MTSplice | [`gagneurlab/mtsplice` commit `8cef8d2`](https://github.com/gagneurlab/mtsplice/tree/8cef8d202cee5d864786bf5a7610ce8527c6e3cc/data) | MD5 `fe3ea1db87a8e1bb41cb0c19f408e68a` |
 | INSERT-seq | GEO [GSE178230](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178230) | Table MD5 `a9dc399698217d6154c9f9a6a8300f13`; FASTA MD5 `3f6665b445e0dc4e42faf58a3b09642c` |
@@ -120,9 +120,13 @@ minimum operating assumption for rebuilding minimap2 indexes and task
 intermediates. Initial download time is network dependent.
 
 ```bash
+bash scripts/create_environment.sh --locked --dry-run glm-tang-processing
 bash scripts/create_environment.sh --locked glm-tang-processing
 bash scripts/run_all.sh glm-tang-processing
 ```
+
+The dry run validates the explicit-lock syntax and asks Mamba to parse the full
+transaction without creating or changing an environment.
 
 For a portable solve from the direct dependency pins rather than the audited
 Linux package URLs:
@@ -131,15 +135,21 @@ Linux package URLs:
 bash scripts/create_environment.sh glm-tang-processing
 ```
 
-When `--locked` targets an existing name, the script first builds and validates
-a separate candidate prefix, including Python imports plus `minimap2` and
-`liftOver`. Only a validated candidate can replace the existing environment;
-if replacement fails, that candidate is retained and its path is printed.
+`--locked` first builds and validates a separate candidate prefix, including
+Python imports plus `minimap2` and `liftOver`. Only that validated candidate is
+cloned to the requested name; an existing environment is not removed before
+candidate validation.
+If the final clone fails, the candidate is retained and its path is printed.
 Allow temporary disk space for two environment prefixes during this operation.
 
 `run_all.sh` downloads and verifies all pinned inputs, processes every task,
 and verifies all output hashes, schemas, row order, source values, targets,
 coordinates, and sequence invariants.
+
+`scripts/build_manifest.py` accepts only the explicit output allowlist, rejects
+missing or unexpected managed outputs, and runs source plus semantic output
+verification against a candidate manifest before atomically replacing
+`manifest.json`.
 
 ## Verification and scientific boundaries
 
@@ -198,10 +208,8 @@ remain in this repository and no Hugging Face manifest is written. The builder
 uses a fresh exact-allowlist staging tree, atomically replaces the requested
 disposable output root, and does not upload.
 
-A clean build substitutes the current full commit hash into every card. For
-local validation before committing, pass `--allow-dirty`; those cards retain
-the conspicuous `PROCESSING_RELEASE_COMMIT` placeholder and must not be
-published.
+A build is accepted only from a clean processing worktree at `HEAD`, whose full
+commit hash is substituted into every card.
 
 ## Citation and license
 

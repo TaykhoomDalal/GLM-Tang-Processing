@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import gzip
 import hashlib
-import json
 import shutil
 import subprocess
 import sys
@@ -18,10 +17,12 @@ from pyfaidx import Fasta
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.common import load_manifest
+from scripts.common import chip_peak_sources, load_manifest
 
 
-SOURCES = load_manifest()["sources"]
+MANIFEST = load_manifest()
+SOURCES = MANIFEST["sources"]
+CHIP_PEAK_SOURCES = chip_peak_sources(MANIFEST)
 DOWNLOAD_TIMEOUT_SECONDS = 120
 DOWNLOAD_ATTEMPTS = 4
 RETRY_BACKOFF_SECONDS = 2
@@ -202,16 +203,15 @@ def download_cagi() -> None:
 
 
 def download_chip_beds() -> None:
-    manifest = json.loads((ROOT / "chip-seq/source_files.json").read_text())
-    records = list(manifest["positive_files"].values()) + [
-        manifest["negative_file"]
+    records = list(CHIP_PEAK_SOURCES["positive_files"].values()) + [
+        CHIP_PEAK_SOURCES["negative_file"]
     ]
     for record in records:
-        accession = record["file"]
+        accession = record["accession"]
         download(
             f"https://www.encodeproject.org/files/{accession}/"
             f"@@download/{accession}.bed.gz",
-            ROOT / f"chip-seq/raw_data/encode/{accession}.bed.gz",
+            ROOT / record["path"],
         )
 
 

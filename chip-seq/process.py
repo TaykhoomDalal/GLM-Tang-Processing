@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
-import json
 import sys
 import zipfile
 from collections import defaultdict
@@ -16,7 +15,14 @@ import pandas as pd
 from pyfaidx import Fasta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.common import assert_h5_equal, copy_exact, edit_distance, onehot_to_sequences
+from scripts.common import (
+    assert_h5_equal,
+    chip_peak_sources,
+    copy_exact,
+    edit_distance,
+    load_manifest,
+    onehot_to_sequences,
+)
 from scripts.coordinate_mapping import (
     chromosome_key,
     extract_sequence,
@@ -96,9 +102,9 @@ def main() -> None:
         default=task_root / "raw_data" / "gradient_correction.zip",
     )
     parser.add_argument(
-        "--source-files",
+        "--manifest",
         type=Path,
-        default=task_root / "source_files.json",
+        default=task_root.parent / "manifest.json",
     )
     parser.add_argument(
         "--encode-dir",
@@ -126,13 +132,13 @@ def main() -> None:
     args = parser.parse_args()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads(args.source_files.read_text())
+    peak_sources = chip_peak_sources(load_manifest(args.manifest))
     hg19 = Fasta(str(args.hg19), as_raw=True, sequence_always_upper=True)
     hg38 = Fasta(str(args.hg38), as_raw=True, sequence_always_upper=True)
-    negative_record = manifest["negative_file"]
+    negative_record = peak_sources["negative_file"]
     negative_candidates = peak_candidates(
-        args.encode_dir / f"{negative_record['file']}.bed.gz",
-        negative_record["file"],
+        args.encode_dir / f"{negative_record['accession']}.bed.gz",
+        negative_record["accession"],
         hg19,
     )
 
@@ -151,10 +157,10 @@ def main() -> None:
             assert_h5_equal(source, copied)
 
             factor = source.stem.removesuffix("_200")
-            positive_record = manifest["positive_files"][factor]
+            positive_record = peak_sources["positive_files"][factor]
             positive_candidates = peak_candidates(
-                args.encode_dir / f"{positive_record['file']}.bed.gz",
-                positive_record["file"],
+                args.encode_dir / f"{positive_record['accession']}.bed.gz",
+                positive_record["accession"],
                 hg19,
             )
             with h5py.File(source) as handle:

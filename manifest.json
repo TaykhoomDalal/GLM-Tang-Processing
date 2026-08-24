@@ -3712,7 +3712,67 @@
           "leakage_flag_column": "split_leakage"
         },
         "evaluation_split": "test",
-        "derived_sequence_column": "hg38_sequence"
+        "derived_sequence_column": "hg38_sequence",
+        "peak_sources": {
+          "assembly": "hg19",
+          "positive_files": {
+            "ATF2": {
+              "experiment": "ENCSR961PPA",
+              "accession": "ENCFF127GYQ",
+              "path": "chip-seq/raw_data/encode/ENCFF127GYQ.bed.gz"
+            },
+            "Arid3": {
+              "experiment": "ENCSR778UBR",
+              "accession": "ENCFF027VZK",
+              "path": "chip-seq/raw_data/encode/ENCFF027VZK.bed.gz"
+            },
+            "BACH1": {
+              "experiment": "ENCSR636MKU",
+              "accession": "ENCFF012JXJ",
+              "path": "chip-seq/raw_data/encode/ENCFF012JXJ.bed.gz"
+            },
+            "CTCF": {
+              "experiment": "ENCSR000DZN",
+              "accession": "ENCFF710VEH",
+              "path": "chip-seq/raw_data/encode/ENCFF710VEH.bed.gz"
+            },
+            "ELK1": {
+              "experiment": "ENCSR000DZB",
+              "accession": "ENCFF556JBS",
+              "path": "chip-seq/raw_data/encode/ENCFF556JBS.bed.gz"
+            },
+            "GABPA": {
+              "experiment": "ENCSR331HPA",
+              "accession": "ENCFF116EXQ",
+              "path": "chip-seq/raw_data/encode/ENCFF116EXQ.bed.gz"
+            },
+            "MAX": {
+              "experiment": "ENCSR000DZF",
+              "accession": "ENCFF083KVY",
+              "path": "chip-seq/raw_data/encode/ENCFF083KVY.bed.gz"
+            },
+            "REST": {
+              "experiment": "ENCSR000BQS",
+              "accession": "ENCFF677KJB",
+              "path": "chip-seq/raw_data/encode/ENCFF677KJB.bed.gz"
+            },
+            "SRF": {
+              "experiment": "ENCSR041XML",
+              "accession": "ENCFF909FRA",
+              "path": "chip-seq/raw_data/encode/ENCFF909FRA.bed.gz"
+            },
+            "ZNF24": {
+              "experiment": "ENCSR072PWP",
+              "accession": "ENCFF103OOV",
+              "path": "chip-seq/raw_data/encode/ENCFF103OOV.bed.gz"
+            }
+          },
+          "negative_file": {
+            "experiment": "ENCSR000EMT",
+            "accession": "ENCFF235KUD",
+            "path": "chip-seq/raw_data/encode/ENCFF235KUD.bed.gz"
+          }
+        }
       },
       "cagi-variant-effect": {
         "input_columns": [

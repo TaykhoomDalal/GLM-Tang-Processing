@@ -48,7 +48,6 @@ if $dry_run && ! $locked; then
 fi
 
 lock="$root/environment-lock-linux-64.txt"
-requirements="$root/requirements-lock.txt"
 
 validate_explicit_lock() {
   python - "$lock" <<'PY'
@@ -90,9 +89,14 @@ if "linux-64" not in platforms:
 PY
 }
 
+mamba_base() {
+  mamba info --json |
+    python -c 'import json, sys; print(json.load(sys.stdin)["base environment"])'
+}
+
 validate_lock_dry_run() {
   local base probe
-  base="$(mamba info --base)"
+  base="$(mamba_base)"
   probe="$base/envs/.${name}.lock-dry-run.$$"
   if [[ -e "$probe" ]]; then
     echo "lock dry-run prefix already exists: $probe" >&2
@@ -127,8 +131,8 @@ validate_name() {
 }
 
 if $locked; then
-  if [[ ! -f "$lock" || ! -f "$requirements" ]]; then
-    echo "locked environment files are missing" >&2
+  if [[ ! -f "$lock" ]]; then
+    echo "locked environment file is missing" >&2
     exit 1
   fi
   platform="$(
@@ -146,7 +150,7 @@ if $locked; then
     exit
   fi
 
-  base="$(mamba info --base)"
+  base="$(mamba_base)"
   candidate="$base/envs/.${name}.candidate.$$"
   keep_candidate=false
   cleanup() {
@@ -164,9 +168,6 @@ if $locked; then
     --prefix "$candidate" \
     --file "$lock" \
     --yes
-  mamba run --prefix "$candidate" python -m pip install \
-    --no-deps \
-    --requirement "$requirements"
   validate_prefix "$candidate"
   echo "validated locked candidate: $candidate"
 

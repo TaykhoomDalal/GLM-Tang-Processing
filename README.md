@@ -21,7 +21,6 @@ LICENSE
 NOTICE.md
 environment.yml
 environment-lock-linux-64.txt
-requirements-lock.txt              # retained because environment.yml uses pip
 manifest.json
 scripts/
 lenti-mpra/
@@ -126,7 +125,8 @@ bash scripts/run_all.sh glm-tang-processing
 ```
 
 The dry run validates the explicit-lock syntax and asks Mamba to parse the full
-transaction without creating or changing an environment.
+Conda-only transaction, including `pyfaidx`, without creating or changing an
+environment.
 
 For a portable solve from the direct dependency pins rather than the audited
 Linux package URLs:
@@ -204,6 +204,11 @@ mamba run --name glm-tang-processing python scripts/build_hf_release.py \
 
 The builder verifies the processing outputs, creates physical
 train/validation/test shards where applicable, and copies the curated cards.
+Every release Parquet source is copied into a private verified snapshot first;
+both the repository source and snapshot copy must match the size and SHA-256
+recorded in the processing manifest. Shards and final CAGI copies are built
+only from that snapshot, so concurrent regeneration cannot mix verified and
+later source bytes.
 The Hugging Face payload is cards plus Parquet files only: processing manifests
 remain in this repository and no Hugging Face manifest is written. The builder
 requires a nonexistent disposable output path, validates a fresh exact-allowlist
@@ -214,8 +219,9 @@ never replaced, and platforms or filesystems without atomic no-replace support
 are rejected rather than using an unsafe fallback. The builder does not upload.
 
 A build is accepted only from a clean processing worktree at `HEAD`. The builder
-uses the full commit hash internally to detect a change during verification, but
-does not embed it in dataset cards. Cards instead use stable `main`-tree, task
+uses the full commit hash internally to detect a change during verification and
+reads manifest and card bytes directly from that clean Git object, but does not
+embed the hash in dataset cards. Cards instead use stable `main`-tree, task
 documentation, and processing-manifest links, so processing-only fixes do not
 require card rewrites.
 

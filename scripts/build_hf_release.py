@@ -4,84 +4,243 @@ from __future__ import annotations
 import argparse
 import ctypes
 import errno
+import hashlib
+import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
-from pathlib import Path
+import uuid
+from pathlib import Path, PurePosixPath
 
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from scripts.common import load_manifest, sha256
-
-
-MANIFEST = load_manifest()
-TASKS = {
-    task: f"{task}-glm-tang"
-    for task in MANIFEST["contracts"]["tasks"]
-}
-SPLIT_FILES = {"train.parquet", "validation.parquet", "test.parquet"}
-CAGI_CONFIGS = MANIFEST["contracts"]["tasks"]["cagi-variant-effect"]["configs"]
 PROCESSING_REPOSITORY = "https://github.com/TaykhoomDalal/GLM-Tang-Processing"
 PROCESSING_TREE_URL = f"{PROCESSING_REPOSITORY}/tree/main"
 PROCESSING_MANIFEST_URL = f"{PROCESSING_REPOSITORY}/blob/main/manifest.json"
 LEGACY_PROCESSING_REVISION_PLACEHOLDER = "PROCESSING_RELEASE_COMMIT"
+SPLIT_FILES = {"train.parquet", "validation.parquet", "test.parquet"}
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
+COPY_BLOCK_SIZE = 8 << 20
 
 
-def copy(source: Path, target: Path) -> None:
+def hash_regular_file(path: Path) -> tuple[int, str]:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError(f"release source is not a regular file: {path}")
+        digest = hashlib.sha256()
+        size = 0
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
+            for block in iter(lambda: handle.read(COPY_BLOCK_SIZE), b""):
+                digest.update(block)
+                size += len(block)
+        return size, digest.hexdigest()
+    finally:
+        os.close(descriptor)
+
+
+def expected_source(record: dict, relative: str) -> tuple[int, str]:
+    size = record.get("bytes")
+    digest = record.get("sha256")
+    if (
+        not isinstance(size, int)
+        or size < 0
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+    ):
+        raise ValueError(f"invalid manifest output record: {relative}")
+    return size, digest
+
+
+def verify_source(path: Path, record: dict, relative: str) -> None:
+    actual = hash_regular_file(path)
+    if actual != expected_source(record, relative):
+        raise AssertionError(f"{relative}: source differs from manifest")
+
+
+def copy_verified_source(
+    source: Path,
+    target: Path,
+    record: dict,
+    relative: str,
+) -> None:
+    expected_size, expected_digest = expected_source(record, relative)
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.unlink(missing_ok=True)
-    shutil.copyfile(source, temporary)
-    temporary.replace(target)
+    source_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    source_descriptor = os.open(source, source_flags)
+    try:
+        metadata = os.fstat(source_descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError(f"release source is not a regular file: {source}")
+        target_descriptor = os.open(
+            target,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+            0o444,
+        )
+        try:
+            digest = hashlib.sha256()
+            size = 0
+            with (
+                os.fdopen(source_descriptor, "rb", closefd=False) as input_handle,
+                os.fdopen(target_descriptor, "wb", closefd=False) as output_handle,
+            ):
+                for block in iter(
+                    lambda: input_handle.read(COPY_BLOCK_SIZE),
+                    b"",
+                ):
+                    output_handle.write(block)
+                    digest.update(block)
+                    size += len(block)
+                output_handle.flush()
+                os.fsync(target_descriptor)
+        finally:
+            os.close(target_descriptor)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    finally:
+        os.close(source_descriptor)
+
+    try:
+        if (size, digest.hexdigest()) != (expected_size, expected_digest):
+            raise AssertionError(f"{relative}: copied source differs from manifest")
+        if hash_regular_file(target) != (expected_size, expected_digest):
+            raise AssertionError(f"{relative}: verified snapshot differs from manifest")
+        verify_source(source, record, relative)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 
 
-def validate_card(path: Path, task: str) -> str:
+def release_definitions(
+    manifest: dict,
+) -> tuple[dict[str, str], dict[str, dict]]:
+    contracts = manifest.get("contracts", {}).get("tasks")
+    if not isinstance(contracts, dict) or not contracts:
+        raise ValueError("manifest task contracts are missing")
+    tasks = {task: f"{task}-glm-tang" for task in contracts}
+    cagi = contracts.get("cagi-variant-effect", {}).get("configs")
+    if not isinstance(cagi, dict) or not cagi:
+        raise ValueError("manifest CAGI release configurations are missing")
+    return tasks, cagi
+
+
+def release_source_records(manifest: dict) -> dict[str, dict]:
+    tasks, cagi_configs = release_definitions(manifest)
+    relative_paths = {
+        f"{task}/data.parquet"
+        for task in tasks
+        if task != "cagi-variant-effect"
+    }
+    relative_paths.update(
+        f"cagi-variant-effect/{config['path']}"
+        for config in cagi_configs.values()
+    )
+    outputs = manifest.get("outputs")
+    if not isinstance(outputs, dict) or not relative_paths.issubset(outputs):
+        missing = sorted(relative_paths - set(outputs or {}))
+        raise ValueError(f"release sources are missing from manifest outputs: {missing}")
+    return {relative: outputs[relative] for relative in sorted(relative_paths)}
+
+
+def snapshot_release_sources(
+    root: Path,
+    snapshot: Path,
+    manifest: dict,
+) -> dict[str, dict]:
+    records = release_source_records(manifest)
+    snapshot.mkdir(mode=0o700)
+    for relative, record in records.items():
+        copy_verified_source(
+            root / relative,
+            snapshot / relative,
+            record,
+            relative,
+        )
+    return records
+
+
+def git_blob(revision: str, relative: str) -> bytes:
+    path = PurePosixPath(relative)
+    if path.is_absolute() or ".." in path.parts or str(path) != relative:
+        raise ValueError(f"invalid repository-relative path: {relative}")
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(ROOT),
+            "cat-file",
+            "blob",
+            f"{revision}:{relative}",
+        ],
+        check=False,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f"cannot read {relative} from processing HEAD: "
+            f"{result.stderr.decode(errors='replace').strip()}"
+        )
+    return result.stdout
+
+
+def validate_card(data: bytes, task: str, source: str) -> None:
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise AssertionError(f"{source}: card is not UTF-8") from error
     task_documentation = f"{PROCESSING_REPOSITORY}/blob/main/{task}/README.md"
     required_links = {
         PROCESSING_TREE_URL,
         task_documentation,
         PROCESSING_MANIFEST_URL,
     }
-    text = path.read_text()
     missing = required_links - set(text.split())
     if missing:
         raise AssertionError(
-            f"{path}: missing stable processing links {sorted(missing)}"
+            f"{source}: missing stable processing links {sorted(missing)}"
         )
     if LEGACY_PROCESSING_REVISION_PLACEHOLDER in text:
         raise AssertionError(
-            f"{path}: contains the legacy processing revision placeholder"
+            f"{source}: contains the legacy processing revision placeholder"
         )
     if re.search(r"\b[0-9a-fA-F]{40}\b", text):
-        raise AssertionError(f"{path}: contains an exact commit-sized hash")
+        raise AssertionError(f"{source}: contains an exact commit-sized hash")
     if f"{PROCESSING_REPOSITORY}/commit/" in text:
-        raise AssertionError(f"{path}: contains a commit-specific processing URL")
+        raise AssertionError(f"{source}: contains a commit-specific processing URL")
     processing_refs = re.findall(
         rf"{re.escape(PROCESSING_REPOSITORY)}/(?:tree|blob)/([^/\s)]+)",
         text,
     )
     if any(reference != "main" for reference in processing_refs):
-        raise AssertionError(f"{path}: contains a revision-specific processing URL")
-    return text
+        raise AssertionError(f"{source}: contains a revision-specific processing URL")
 
 
-def write_card(source: Path, target: Path, task: str) -> None:
-    text = validate_card(source, task)
-    temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.write_text(text)
-    temporary.replace(target)
+def write_card(data: bytes, target: Path, task: str, source: str) -> None:
+    validate_card(data, task, source)
+    with target.open("xb") as handle:
+        handle.write(data)
 
 
-def split_release(task: str, target: Path) -> None:
-    table = pq.read_table(ROOT / task / "data.parquet")
+def split_release(
+    task: str,
+    target: Path,
+    snapshot: Path,
+    record: dict,
+) -> None:
+    relative = f"{task}/data.parquet"
+    source = snapshot / relative
+    verify_source(source, record, relative)
+    table = pq.read_table(source)
     for value, filename in (
         ("train", "train.parquet"),
         ("val", "validation.parquet"),
@@ -95,54 +254,71 @@ def split_release(task: str, target: Path) -> None:
             compression="zstd",
         )
         temporary.replace(path)
+    verify_source(source, record, relative)
 
 
-def cagi_release(target: Path) -> None:
-    for config_name, config in CAGI_CONFIGS.items():
-        copy(
-            ROOT / "cagi-variant-effect" / config["path"],
+def cagi_release(
+    target: Path,
+    snapshot: Path,
+    records: dict[str, dict],
+    configs: dict[str, dict],
+) -> None:
+    for config_name, config in configs.items():
+        relative = f"cagi-variant-effect/{config['path']}"
+        copy_verified_source(
+            snapshot / relative,
             target / f"{config_name}.parquet",
+            records[relative],
+            relative,
         )
 
 
-def expected_files(task: str) -> set[str]:
+def expected_files(task: str, cagi_configs: dict[str, dict]) -> set[str]:
     payload = (
-        {f"{name}.parquet" for name in CAGI_CONFIGS}
+        {f"{name}.parquet" for name in cagi_configs}
         if task == "cagi-variant-effect"
         else SPLIT_FILES
     )
     return payload | {"README.md"}
 
 
-def validate_staging(staging: Path) -> None:
-    if {path.name for path in staging.iterdir()} != set(TASKS.values()):
+def validate_staging(
+    staging: Path,
+    tasks: dict[str, str],
+    cagi_configs: dict[str, dict],
+) -> None:
+    if {path.name for path in staging.iterdir()} != set(tasks.values()):
         raise AssertionError("Hugging Face staging directories differ from allowlist")
-    for task, directory in TASKS.items():
+    for task, directory in tasks.items():
         target = staging / directory
         actual = {path.name for path in target.iterdir()}
-        expected = expected_files(task)
+        expected = expected_files(task, cagi_configs)
         if actual != expected:
             raise AssertionError(
                 f"{directory}: expected {sorted(expected)}, got {sorted(actual)}"
             )
         if any(not path.is_file() or path.is_symlink() for path in target.iterdir()):
             raise AssertionError(f"{directory}: payload must contain regular files only")
-        validate_card(target / "README.md", task)
+        validate_card(
+            (target / "README.md").read_bytes(),
+            task,
+            f"{directory}/README.md",
+        )
         for path in target.glob("*.parquet"):
             if pq.ParquetFile(path).metadata.num_rows <= 0:
                 raise AssertionError(f"{path}: empty Parquet payload")
 
 
-def parquet_hashes(staging: Path) -> dict[str, str]:
+def parquet_hashes(staging: Path, tasks: dict[str, str]) -> dict[str, str]:
     return {
-        path.relative_to(staging).as_posix(): sha256(path)
-        for directory in TASKS.values()
+        path.relative_to(staging).as_posix(): hash_regular_file(path)[1]
+        for directory in tasks.values()
         for path in sorted((staging / directory).iterdir())
         if path.suffix == ".parquet"
     }
 
 
-def git_head() -> str:
+def git_head(expected: str | None = None) -> str:
     dirty = bool(
         subprocess.run(
             ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all"],
@@ -163,6 +339,8 @@ def git_head() -> str:
     ).stdout.strip()
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise AssertionError("git did not return a full commit hash")
+    if expected is not None and revision != expected:
+        raise RuntimeError("processing HEAD changed during release staging")
     return revision
 
 
@@ -237,13 +415,15 @@ def publish(
     staging: Path,
     output: Path,
     expected_parquet_hashes: dict[str, str],
+    tasks: dict[str, str],
+    cagi_configs: dict[str, dict],
 ) -> None:
     if output.exists() or output.is_symlink():
         raise FileExistsError(
             "output appeared before publication; refusing to replace it"
         )
-    validate_staging(staging)
-    if parquet_hashes(staging) != expected_parquet_hashes:
+    validate_staging(staging, tasks, cagi_configs)
+    if parquet_hashes(staging, tasks) != expected_parquet_hashes:
         raise AssertionError("staged Hugging Face Parquet hashes changed")
     atomic_rename_noreplace(staging, output)
 
@@ -257,31 +437,83 @@ def resolve_output(requested_output: Path) -> Path:
     return output
 
 
+def stage_release(
+    staging: Path,
+    snapshot: Path,
+    manifest: dict,
+    records: dict[str, dict],
+    cards: dict[str, bytes],
+) -> tuple[dict[str, str], dict[str, str], dict[str, dict]]:
+    tasks, cagi_configs = release_definitions(manifest)
+    staging.mkdir()
+    for task, directory in tasks.items():
+        target = staging / directory
+        target.mkdir()
+        if task == "cagi-variant-effect":
+            cagi_release(target, snapshot, records, cagi_configs)
+        else:
+            relative = f"{task}/data.parquet"
+            split_release(task, target, snapshot, records[relative])
+        write_card(
+            cards[task],
+            target / "README.md",
+            task,
+            f"HEAD:{task}/HF_DATASET_CARD.md",
+        )
+    validate_staging(staging, tasks, cagi_configs)
+    return parquet_hashes(staging, tasks), tasks, cagi_configs
+
+
 def build_release(output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
-    staging = output.parent / f".{output.name}.staging-{os.getpid()}"
-    if staging.exists():
-        raise FileExistsError(staging)
-    staging.mkdir()
+    workspace = output.parent / f".{output.name}.workspace-{uuid.uuid4().hex}"
+    workspace.mkdir(mode=0o700)
+    staging = workspace / "release"
+    snapshot = workspace / "verified-sources"
     try:
-        for task, directory in TASKS.items():
-            target = staging / directory
-            target.mkdir()
-            if task == "cagi-variant-effect":
-                cagi_release(target)
-            else:
-                split_release(task, target)
-            write_card(
-                ROOT / task / "HF_DATASET_CARD.md",
-                target / "README.md",
-                task,
-            )
-        validate_staging(staging)
-        staged_hashes = parquet_hashes(staging)
-        publish(staging, output, staged_hashes)
+        head = git_head()
+        manifest_bytes = git_blob(head, "manifest.json")
+        manifest = json.loads(manifest_bytes)
+        tasks, _ = release_definitions(manifest)
+        cards = {
+            task: git_blob(head, f"{task}/HF_DATASET_CARD.md")
+            for task in tasks
+        }
+        for task, data in cards.items():
+            validate_card(data, task, f"HEAD:{task}/HF_DATASET_CARD.md")
+
+        manifest_path = workspace / "manifest.json"
+        manifest_path.write_bytes(manifest_bytes)
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/verify_outputs.py"),
+                "--manifest",
+                str(manifest_path),
+            ],
+            check=True,
+        )
+        git_head(head)
+
+        records = snapshot_release_sources(ROOT, snapshot, manifest)
+        staged_hashes, tasks, cagi_configs = stage_release(
+            staging,
+            snapshot,
+            manifest,
+            records,
+            cards,
+        )
+        git_head(head)
+        publish(
+            staging,
+            output,
+            staged_hashes,
+            tasks,
+            cagi_configs,
+        )
     finally:
-        if staging.exists():
-            shutil.rmtree(staging)
+        if workspace.exists():
+            shutil.rmtree(workspace)
     print(f"built six cards-plus-Parquet Hugging Face releases under {output}")
 
 
@@ -289,16 +521,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-
-    output = resolve_output(args.output)
-    head = git_head()
-    subprocess.run(
-        [sys.executable, str(ROOT / "scripts/verify_outputs.py")],
-        check=True,
-    )
-    if git_head() != head:
-        raise RuntimeError("processing HEAD changed during release verification")
-    build_release(output)
+    build_release(resolve_output(args.output))
 
 
 if __name__ == "__main__":

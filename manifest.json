@@ -3645,6 +3645,40 @@
       ]
     }
   },
+  "intermediates": {
+    "chip-seq/processed_data/coordinate_recovery/center_liftover/lifted-hg38.bed": {
+      "sha256": "01bb5e37621599c27d0a54e9e2a8eb1e7841e1064179b75533c6a1a4cee2bec8",
+      "bytes": 8817769
+    },
+    "chip-seq/processed_data/coordinate_recovery/center_liftover/source-hg19.bed": {
+      "sha256": "76e4bcd221b3ab51cf185a3f66cedfc60925351ec3c7b61e269b471605a811cf",
+      "bytes": 8819974
+    },
+    "chip-seq/processed_data/coordinate_recovery/center_liftover/unmapped-hg38.bed": {
+      "sha256": "72cdaec30f17dbb78d6877b98387bffb54f4dce7643f09cf4c49c4e7cd665c70",
+      "bytes": 1148
+    },
+    "cagi-variant-effect/processed_data/liftover/lifted-hg38.bed": {
+      "sha256": "8ba13488c81ff81f3d2d346e0cecd818c269d638c177ab3a6bc2a2ef1a38bd2f",
+      "bytes": 607672
+    },
+    "cagi-variant-effect/processed_data/liftover/source-hg19.bed": {
+      "sha256": "f6a629af5dc3394cdccab60b91f54ce24862a86550f3a75549d452824b7861d5",
+      "bytes": 607672
+    },
+    "cagi-variant-effect/processed_data/liftover/unmapped-hg38.bed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "eclip-seq/processed_data/coordinate_recovery/alignments-hg38.paf": {
+      "sha256": "c818c5ed52bb04b142b93c9a305c983942ef43ff27324b531830a395e0d04e58",
+      "bytes": 269482509
+    },
+    "eclip-seq/processed_data/coordinate_recovery/queries-hg38.fa": {
+      "sha256": "6fcd95cdf477b77a46a77d0aa71c862e58186e90d8ff0830c88d0c697ba29454",
+      "bytes": 25094081
+    }
+  },
   "contracts": {
     "version": 2,
     "shared": {

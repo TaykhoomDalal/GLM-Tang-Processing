@@ -155,10 +155,15 @@ groups remain split-consistent.
 ## Processing and verification
 
 The pinned inputs, fold repacking, Table S3 reconciliation, exact row-order
-checks, coordinate validation, and the root manifest contract are
-available at:
+checks, coordinate validation, and manifest contract are documented at stable
+repository links:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
+- Processing repository:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main
+- Task documentation:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/lenti-mpra/README.md
+- Reproducibility manifest:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/manifest.json
 
 ## Sources and citation
 

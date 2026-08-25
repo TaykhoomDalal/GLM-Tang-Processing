@@ -155,9 +155,14 @@ member order and stable `example_id` values.
 
 The input TSV checks, exact model-length extraction, one-hot reconstruction,
 liftover validation, target verification, and the root manifest contract
-are available at:
+are documented at stable repository links:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
+- Processing repository:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main
+- Task documentation:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/cagi-variant-effect/README.md
+- Reproducibility manifest:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/manifest.json
 
 ## Sources and citation
 

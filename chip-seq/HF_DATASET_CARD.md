@@ -136,9 +136,14 @@ the original benchmark split.
 
 The HDF5 checksum verification, exact source-BED matching, strict center
 liftover, candidate sidecar, row-order checks, and the root manifest
-contract are available at:
+contract are documented at stable repository links:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
+- Processing repository:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main
+- Task documentation:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/chip-seq/README.md
+- Reproducibility manifest:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/manifest.json
 
 ## Sources and citation
 

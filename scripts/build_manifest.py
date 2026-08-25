@@ -13,32 +13,43 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.common import OUTPUT_ALLOWLIST, load_manifest, sha256
+from scripts.common import (
+    INTERMEDIATE_ALLOWLIST,
+    OUTPUT_ALLOWLIST,
+    load_manifest,
+    sha256,
+)
 
 
-MANAGED_OUTPUT_DIRECTORIES = {
-    "lenti-mpra/processed_data": set(),
-    "chip-seq/processed_data": set(),
-    "chip-seq/processed_data/coordinate_recovery": set(),
-    "cagi-variant-effect/processed_data": set(),
-    "cagi-variant-effect/processed_data/4096": set(),
-    "cagi-variant-effect/processed_data/liftover": {
-        "lifted-hg38.bed",
-        "source-hg19.bed",
-        "unmapped-hg38.bed",
-    },
-    "alternative-splicing/processed_data": set(),
-    "insert-seq/processed_data": set(),
-    "eclip-seq/processed_data": set(),
-    "eclip-seq/processed_data/coordinate_recovery": {
-        "alignments-hg38.paf",
-        "queries-hg38.fa",
-    },
-}
+def managed_relative_paths(manifest: dict) -> set[str]:
+    managed = set()
+    for task in manifest["contracts"]["tasks"]:
+        task_root = ROOT / task
+        for path in task_root.iterdir():
+            if (
+                (path.is_file() or path.is_symlink())
+                and path.name.startswith("data")
+                and path.suffix == ".parquet"
+            ):
+                managed.add(path.relative_to(ROOT).as_posix())
+
+        processed = task_root / "processed_data"
+        if processed.is_file() or processed.is_symlink():
+            managed.add(processed.relative_to(ROOT).as_posix())
+            continue
+        if not processed.exists():
+            continue
+        for path in processed.rglob("*"):
+            if path.is_file() or path.is_symlink():
+                managed.add(path.relative_to(ROOT).as_posix())
+    return managed
 
 
-def validate_closed_outputs(manifest: dict) -> list[Path]:
+def validate_closed_outputs(manifest: dict) -> tuple[list[Path], list[Path]]:
     expected = set(OUTPUT_ALLOWLIST)
+    intermediates = set(INTERMEDIATE_ALLOWLIST)
+    if expected & intermediates:
+        raise AssertionError("output and intermediate allowlists overlap")
     recorded = set(manifest["outputs"])
     if recorded != expected:
         raise RuntimeError(
@@ -52,48 +63,20 @@ def validate_closed_outputs(manifest: dict) -> list[Path]:
         if not path.is_file() or path.is_symlink():
             raise FileNotFoundError(f"missing regular output file: {path}")
 
-    tasks = manifest["contracts"]["tasks"]
-    for task in tasks:
-        task_root = ROOT / task
-        expected_names = {
-            Path(relative).name
-            for relative in OUTPUT_ALLOWLIST
-            if Path(relative).parent == Path(task)
-        }
-        actual_names = {
-            path.name
-            for path in task_root.iterdir()
-            if (path.is_file() or path.is_symlink())
-            and path.name.startswith("data")
-            and path.suffix == ".parquet"
-        }
-        if actual_names != expected_names:
-            raise RuntimeError(
-                f"{task}: top-level output allowlist mismatch: "
-                f"missing={sorted(expected_names - actual_names)}, "
-                f"extra={sorted(actual_names - expected_names)}"
-            )
+    intermediate_paths = [ROOT / relative for relative in INTERMEDIATE_ALLOWLIST]
+    for path in intermediate_paths:
+        if not path.is_file() or path.is_symlink():
+            raise FileNotFoundError(f"missing regular intermediate file: {path}")
 
-    for relative_directory, ignored in MANAGED_OUTPUT_DIRECTORIES.items():
-        directory = ROOT / relative_directory
-        expected_names = {
-            Path(relative).name
-            for relative in OUTPUT_ALLOWLIST
-            if Path(relative).parent == Path(relative_directory)
-        }
-        actual_names = {
-            path.name
-            for path in directory.iterdir()
-            if path.is_file() or path.is_symlink()
-        }
-        missing = expected_names - actual_names
-        extra = actual_names - expected_names - ignored
-        if missing or extra:
-            raise RuntimeError(
-                f"{relative_directory}: output allowlist mismatch: "
-                f"missing={sorted(missing)}, extra={sorted(extra)}"
-            )
-    return paths
+    actual = managed_relative_paths(manifest)
+    missing = (expected | intermediates) - actual
+    extra = actual - expected - intermediates
+    if missing or extra:
+        raise RuntimeError(
+            "managed output closure mismatch: "
+            f"missing={sorted(missing)}, extra={sorted(extra)}"
+        )
+    return paths, intermediate_paths
 
 
 def describe(path: Path) -> dict:
@@ -126,13 +109,17 @@ def describe(path: Path) -> dict:
 
 def main() -> None:
     current = load_manifest()
-    paths = validate_closed_outputs(current)
+    paths, intermediate_paths = validate_closed_outputs(current)
     records = {}
     for path in paths:
         records[path.relative_to(ROOT).as_posix()] = describe(path)
+    intermediate_records = {}
+    for path in intermediate_paths:
+        intermediate_records[path.relative_to(ROOT).as_posix()] = describe(path)
     manifest = {
         "sources": current["sources"],
         "outputs": records,
+        "intermediates": intermediate_records,
         "contracts": current["contracts"],
     }
     output = ROOT / "manifest.json"
@@ -154,7 +141,10 @@ def main() -> None:
         candidate.replace(output)
     finally:
         candidate.unlink(missing_ok=True)
-    print(f"wrote {len(records)} fully verified output records to {output}")
+    print(
+        f"wrote {len(records)} output and {len(intermediate_records)} "
+        f"intermediate records to {output}"
+    )
 
 
 if __name__ == "__main__":

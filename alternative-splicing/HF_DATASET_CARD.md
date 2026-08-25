@@ -216,9 +216,15 @@ Ensembl identifiers from the historical ASCOT/GTEx snapshot.
 
 The pinned MTSplice source, exact split membership, validation filter,
 sequence extraction, target equations, missing-value masks, and output hashes
-are embedded in the root manifest contract and available at:
+are embedded in the root manifest contract and documented at stable repository
+links:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
+- Processing repository:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main
+- Task documentation:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/alternative-splicing/README.md
+- Reproducibility manifest:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/manifest.json
 
 ## Sources and citation
 

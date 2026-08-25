@@ -60,6 +60,17 @@ OUTPUT_ALLOWLIST = (
     "eclip-seq/processed_data/coordinate_recovery/coordinates_hg38.parquet",
 )
 
+INTERMEDIATE_ALLOWLIST = (
+    "chip-seq/processed_data/coordinate_recovery/center_liftover/lifted-hg38.bed",
+    "chip-seq/processed_data/coordinate_recovery/center_liftover/source-hg19.bed",
+    "chip-seq/processed_data/coordinate_recovery/center_liftover/unmapped-hg38.bed",
+    "cagi-variant-effect/processed_data/liftover/lifted-hg38.bed",
+    "cagi-variant-effect/processed_data/liftover/source-hg19.bed",
+    "cagi-variant-effect/processed_data/liftover/unmapped-hg38.bed",
+    "eclip-seq/processed_data/coordinate_recovery/alignments-hg38.paf",
+    "eclip-seq/processed_data/coordinate_recovery/queries-hg38.fa",
+)
+
 
 def load_manifest(path: Path | None = None) -> dict:
     manifest_path = path or Path(__file__).resolve().parents[1] / "manifest.json"

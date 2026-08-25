@@ -148,9 +148,14 @@ without replacing the released benchmark split.
 
 The HDF5 byte checks, channel validation, minimap2-reported exact-hit
 accounting, coordinate re-extraction, row-order verification, and release
-contract are embedded in the root manifest available at:
+contract are documented at stable repository links:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
+- Processing repository:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main
+- Task documentation:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/eclip-seq/README.md
+- Reproducibility manifest:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/manifest.json
 
 ## Sources and citation
 

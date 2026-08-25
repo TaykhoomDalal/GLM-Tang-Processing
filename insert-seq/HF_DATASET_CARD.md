@@ -124,9 +124,14 @@ table values.
 
 The HDF5 byte check, GEO sequence matching, exact float32 target conversion,
 target transformation, split-order verification, and the root manifest
-contract are available at:
+contract are documented at stable repository links:
 
-https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/PROCESSING_RELEASE_COMMIT
+- Processing repository:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main
+- Task documentation:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/insert-seq/README.md
+- Reproducibility manifest:
+  https://github.com/TaykhoomDalal/GLM-Tang-Processing/blob/main/manifest.json
 
 ## Sources and citation
 

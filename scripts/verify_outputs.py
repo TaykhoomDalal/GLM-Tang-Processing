@@ -21,6 +21,7 @@ from pyfaidx import Fasta
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.common import (
+    INTERMEDIATE_ALLOWLIST,
     OUTPUT_ALLOWLIST,
     chip_peak_sources,
     edit_distance,
@@ -85,6 +86,11 @@ def assert_array_equal(left, right, message: str) -> None:
         raise AssertionError(message)
 
 
+def assert_file_equal(left: Path, right: Path, message: str) -> None:
+    if left.stat().st_size != right.stat().st_size or sha256(left) != sha256(right):
+        raise AssertionError(message)
+
+
 def require_keys(value: dict, required: set[str], path: str) -> None:
     missing = required - set(value)
     if missing:
@@ -106,13 +112,20 @@ def validate_manifest_contracts(manifest: dict) -> None:
         raise AssertionError("manifest.json: root must be an object")
     require_keys(
         manifest,
-        {"sources", "outputs", "contracts"},
+        {"sources", "outputs", "intermediates", "contracts"},
         "manifest.json",
     )
     if not isinstance(manifest["sources"], dict) or not manifest["sources"]:
         raise AssertionError("manifest.json.sources: expected a non-empty object")
     if not isinstance(manifest["outputs"], dict) or not manifest["outputs"]:
         raise AssertionError("manifest.json.outputs: expected a non-empty object")
+    if (
+        not isinstance(manifest["intermediates"], dict)
+        or not manifest["intermediates"]
+    ):
+        raise AssertionError(
+            "manifest.json.intermediates: expected a non-empty object"
+        )
     expected_outputs = set(OUTPUT_ALLOWLIST)
     actual_outputs = set(manifest["outputs"])
     if actual_outputs != expected_outputs:
@@ -120,6 +133,14 @@ def validate_manifest_contracts(manifest: dict) -> None:
             "manifest.json.outputs: closed allowlist mismatch; "
             f"missing={sorted(expected_outputs - actual_outputs)}, "
             f"extra={sorted(actual_outputs - expected_outputs)}"
+        )
+    expected_intermediates = set(INTERMEDIATE_ALLOWLIST)
+    actual_intermediates = set(manifest["intermediates"])
+    if actual_intermediates != expected_intermediates:
+        raise AssertionError(
+            "manifest.json.intermediates: closed allowlist mismatch; "
+            f"missing={sorted(expected_intermediates - actual_intermediates)}, "
+            f"extra={sorted(actual_intermediates - expected_intermediates)}"
         )
     contract = manifest["contracts"]
     if not isinstance(contract, dict):
@@ -506,40 +527,41 @@ def validate_manifest_contracts(manifest: dict) -> None:
 
 
 def verify_manifest(manifest: dict) -> None:
-    for relative, expected in manifest["outputs"].items():
-        path = ROOT / relative
-        if not path.exists():
-            raise FileNotFoundError(path)
-        if path.stat().st_size != expected["bytes"]:
-            raise AssertionError(f"{relative}: byte size changed")
-        if sha256(path) != expected["sha256"]:
-            raise AssertionError(f"{relative}: SHA-256 changed")
-        if path.suffix == ".parquet":
-            parquet = pq.ParquetFile(path)
-            schema = [
-                {
-                    "name": field.name,
-                    "type": str(field.type),
-                    "nullable": field.nullable,
-                }
-                for field in parquet.schema_arrow
-            ]
-            if parquet.metadata.num_rows != expected["rows"]:
-                raise AssertionError(f"{relative}: row count changed")
-            if schema != expected["schema"]:
-                raise AssertionError(f"{relative}: Arrow schema changed")
-        elif path.suffix in {".h5", ".hdf5"}:
-            with h5py.File(path) as handle:
-                datasets = {
-                    name: {
-                        "shape": list(dataset.shape),
-                        "dtype": str(dataset.dtype),
+    for kind in ("outputs", "intermediates"):
+        for relative, expected in manifest[kind].items():
+            path = ROOT / relative
+            if not path.is_file() or path.is_symlink():
+                raise FileNotFoundError(f"missing regular {kind[:-1]} file: {path}")
+            if path.stat().st_size != expected["bytes"]:
+                raise AssertionError(f"{relative}: byte size changed")
+            if sha256(path) != expected["sha256"]:
+                raise AssertionError(f"{relative}: SHA-256 changed")
+            if path.suffix == ".parquet":
+                parquet = pq.ParquetFile(path)
+                schema = [
+                    {
+                        "name": field.name,
+                        "type": str(field.type),
+                        "nullable": field.nullable,
                     }
-                    for name, dataset in handle.items()
-                }
-            if datasets != expected["datasets"]:
-                raise AssertionError(f"{relative}: HDF5 schema changed")
-    print("manifest outputs: all hashes and schemas match")
+                    for field in parquet.schema_arrow
+                ]
+                if parquet.metadata.num_rows != expected["rows"]:
+                    raise AssertionError(f"{relative}: row count changed")
+                if schema != expected["schema"]:
+                    raise AssertionError(f"{relative}: Arrow schema changed")
+            elif path.suffix in {".h5", ".hdf5"}:
+                with h5py.File(path) as handle:
+                    datasets = {
+                        name: {
+                            "shape": list(dataset.shape),
+                            "dtype": str(dataset.dtype),
+                        }
+                        for name, dataset in handle.items()
+                    }
+                if datasets != expected["datasets"]:
+                    raise AssertionError(f"{relative}: HDF5 schema changed")
+    print("manifest outputs and intermediates: all hashes and schemas match")
 
 
 def verify_lenti() -> None:
@@ -899,6 +921,9 @@ def verify_chip(manifest: dict) -> None:
         source_bed = temporary / "source-centers.bed"
         lifted_bed = temporary / "lifted.bed"
         unmapped_bed = temporary / "unmapped.bed"
+        retained_liftover = (
+            ROOT / "chip-seq/processed_data/coordinate_recovery/center_liftover"
+        )
         with source_bed.open("w") as output:
             for index, row in enumerate(source_loci.itertuples(index=False)):
                 center_start = row.source_start + 99
@@ -906,6 +931,11 @@ def verify_chip(manifest: dict) -> None:
                     f"{row.source_chrom}\t{center_start}\t{center_start + 2}\t"
                     f"{index}\t0\t{row.source_strand}\n"
                 )
+        assert_file_equal(
+            source_bed,
+            retained_liftover / "source-hg19.bed",
+            "ChIP retained liftover source BED differs",
+        )
         subprocess.run(
             [
                 "liftOver",
@@ -919,6 +949,15 @@ def verify_chip(manifest: dict) -> None:
             check=True,
             stdout=subprocess.DEVNULL,
         )
+        for generated, retained in (
+            (lifted_bed, "lifted-hg38.bed"),
+            (unmapped_bed, "unmapped-hg38.bed"),
+        ):
+            assert_file_equal(
+                generated,
+                retained_liftover / retained,
+                f"ChIP retained {retained} differs",
+            )
         lifted = defaultdict(set)
         with lifted_bed.open() as mappings:
             for line in mappings:
@@ -1128,6 +1167,55 @@ def verify_cagi(contract: dict) -> None:
     if len(notebook_configs) != 1:
         raise AssertionError("CAGI notebook window must map to one base config")
     full_notebook = all_data[notebook_configs[0]]
+    verification_root = ROOT / ".verification"
+    temporary = verification_root / f"cagi-liftover-{os.getpid()}"
+    shutil.rmtree(temporary, ignore_errors=True)
+    temporary.mkdir(parents=True)
+    try:
+        source_bed = temporary / "source-hg19.bed"
+        lifted_bed = temporary / "lifted-hg38.bed"
+        unmapped_bed = temporary / "unmapped-hg38.bed"
+        retained_liftover = ROOT / "cagi-variant-effect/processed_data/liftover"
+        with source_bed.open("w") as output:
+            for index, row in enumerate(full_notebook.itertuples(index=False)):
+                output.write(
+                    f"{row.source_chrom}\t{row.source_pos - 1}\t{row.source_pos}\t"
+                    f"{index}\t0\t+\n"
+                )
+        assert_file_equal(
+            source_bed,
+            retained_liftover / "source-hg19.bed",
+            "CAGI retained liftover source BED differs",
+        )
+        subprocess.run(
+            [
+                "liftOver",
+                "-multiple",
+                "-minMatch=0.95",
+                str(source_bed),
+                str(ROOT / "reference_data/hg19ToHg38.over.chain"),
+                str(lifted_bed),
+                str(unmapped_bed),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        for generated, retained in (
+            (lifted_bed, "lifted-hg38.bed"),
+            (unmapped_bed, "unmapped-hg38.bed"),
+        ):
+            assert_file_equal(
+                generated,
+                retained_liftover / retained,
+                f"CAGI retained {retained} differs",
+            )
+    finally:
+        shutil.rmtree(temporary)
+        try:
+            verification_root.rmdir()
+        except OSError:
+            pass
+
     with h5py.File(h5_path) as source:
         for start in range(0, len(full_notebook), 128):
             end = min(start + 128, len(full_notebook))
@@ -1337,6 +1425,17 @@ def verify_eclip() -> None:
     if offset != len(data):
         raise AssertionError("eCLIP parquet has unexpected trailing rows")
     sequences = data["sequence"].drop_duplicates().tolist()
+    query_path = (
+        ROOT / "eclip-seq/processed_data/coordinate_recovery/queries-hg38.fa"
+    )
+    with query_path.open() as queries:
+        for query, sequence in enumerate(sequences):
+            if queries.readline() != f">{query}\n":
+                raise AssertionError("eCLIP retained query FASTA order differs")
+            if queries.readline() != f"{sequence}\n":
+                raise AssertionError("eCLIP retained query FASTA sequence differs")
+        if queries.read(1):
+            raise AssertionError("eCLIP retained query FASTA has trailing content")
     exact = defaultdict(set)
     paf_path = (
         ROOT

@@ -73,10 +73,10 @@ insert-seq/data.parquet
 eclip-seq/data.parquet
 ```
 
-Downloaded and generated datasets are gitignored. Their expected hashes,
-sizes, row counts, and Arrow/HDF5 schemas are pinned in
-[manifest.json](manifest.json), which is consumed by the download and
-verification scripts.
+Downloaded and generated datasets are gitignored. Output hashes, sizes, row
+counts, and Arrow/HDF5 schemas, plus hashes and sizes for every required
+processing intermediate, are pinned in [manifest.json](manifest.json). The
+download and verification scripts consume these records.
 
 ## Pinned sources
 
@@ -146,8 +146,9 @@ Allow temporary disk space for two environment prefixes during this operation.
 and verifies all output hashes, schemas, row order, source values, targets,
 coordinates, and sequence invariants.
 
-`scripts/build_manifest.py` accepts only the explicit output allowlist, rejects
-missing or unexpected managed outputs, and runs source plus semantic output
+`scripts/build_manifest.py` recursively compares every processing-owned file or
+symlink with explicit output and intermediate allowlists, requires every named
+artifact as a regular file, and runs source plus semantic output/intermediate
 verification against a candidate manifest before atomically replacing
 `manifest.json`.
 
@@ -194,7 +195,7 @@ quantified impact is:
 
 ## Hugging Face release
 
-After checking out a committed processing revision:
+From a committed processing revision with a clean worktree:
 
 ```bash
 mamba run --name glm-tang-processing python scripts/build_hf_release.py \
@@ -205,11 +206,18 @@ The builder verifies the processing outputs, creates physical
 train/validation/test shards where applicable, and copies the curated cards.
 The Hugging Face payload is cards plus Parquet files only: processing manifests
 remain in this repository and no Hugging Face manifest is written. The builder
-uses a fresh exact-allowlist staging tree, atomically replaces the requested
-disposable output root, and does not upload.
+requires a nonexistent disposable output path, validates a fresh exact-allowlist
+staging tree, and publishes it with one final Linux `renameat2(RENAME_NOREPLACE)`
+operation. An interruption before that rename leaves the requested path absent;
+after it, the complete payload is present. A target created concurrently is
+never replaced, and platforms or filesystems without atomic no-replace support
+are rejected rather than using an unsafe fallback. The builder does not upload.
 
-A build is accepted only from a clean processing worktree at `HEAD`, whose full
-commit hash is substituted into every card.
+A build is accepted only from a clean processing worktree at `HEAD`. The builder
+uses the full commit hash internally to detect a change during verification, but
+does not embed it in dataset cards. Cards instead use stable `main`-tree, task
+documentation, and processing-manifest links, so processing-only fixes do not
+require card rewrites.
 
 ## Citation and license
 

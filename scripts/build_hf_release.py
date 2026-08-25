@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
+import errno
 import os
 import re
 import shutil
@@ -25,7 +27,12 @@ TASKS = {
 }
 SPLIT_FILES = {"train.parquet", "validation.parquet", "test.parquet"}
 CAGI_CONFIGS = MANIFEST["contracts"]["tasks"]["cagi-variant-effect"]["configs"]
-PROCESSING_REVISION_PLACEHOLDER = "PROCESSING_RELEASE_COMMIT"
+PROCESSING_REPOSITORY = "https://github.com/TaykhoomDalal/GLM-Tang-Processing"
+PROCESSING_TREE_URL = f"{PROCESSING_REPOSITORY}/tree/main"
+PROCESSING_MANIFEST_URL = f"{PROCESSING_REPOSITORY}/blob/main/manifest.json"
+LEGACY_PROCESSING_REVISION_PLACEHOLDER = "PROCESSING_RELEASE_COMMIT"
+AT_FDCWD = -100
+RENAME_NOREPLACE = 1
 
 
 def copy(source: Path, target: Path) -> None:
@@ -36,11 +43,38 @@ def copy(source: Path, target: Path) -> None:
     temporary.replace(target)
 
 
-def write_card(source: Path, target: Path, revision: str) -> None:
-    text = source.read_text()
-    if PROCESSING_REVISION_PLACEHOLDER not in text:
-        raise AssertionError(f"{source}: missing processing revision placeholder")
-    text = text.replace(PROCESSING_REVISION_PLACEHOLDER, revision)
+def validate_card(path: Path, task: str) -> str:
+    task_documentation = f"{PROCESSING_REPOSITORY}/blob/main/{task}/README.md"
+    required_links = {
+        PROCESSING_TREE_URL,
+        task_documentation,
+        PROCESSING_MANIFEST_URL,
+    }
+    text = path.read_text()
+    missing = required_links - set(text.split())
+    if missing:
+        raise AssertionError(
+            f"{path}: missing stable processing links {sorted(missing)}"
+        )
+    if LEGACY_PROCESSING_REVISION_PLACEHOLDER in text:
+        raise AssertionError(
+            f"{path}: contains the legacy processing revision placeholder"
+        )
+    if re.search(r"\b[0-9a-fA-F]{40}\b", text):
+        raise AssertionError(f"{path}: contains an exact commit-sized hash")
+    if f"{PROCESSING_REPOSITORY}/commit/" in text:
+        raise AssertionError(f"{path}: contains a commit-specific processing URL")
+    processing_refs = re.findall(
+        rf"{re.escape(PROCESSING_REPOSITORY)}/(?:tree|blob)/([^/\s)]+)",
+        text,
+    )
+    if any(reference != "main" for reference in processing_refs):
+        raise AssertionError(f"{path}: contains a revision-specific processing URL")
+    return text
+
+
+def write_card(source: Path, target: Path, task: str) -> None:
+    text = validate_card(source, task)
     temporary = target.with_suffix(target.suffix + ".tmp")
     temporary.write_text(text)
     temporary.replace(target)
@@ -93,6 +127,7 @@ def validate_staging(staging: Path) -> None:
             )
         if any(not path.is_file() or path.is_symlink() for path in target.iterdir()):
             raise AssertionError(f"{directory}: payload must contain regular files only")
+        validate_card(target / "README.md", task)
         for path in target.glob("*.parquet"):
             if pq.ParquetFile(path).metadata.num_rows <= 0:
                 raise AssertionError(f"{path}: empty Parquet payload")
@@ -107,7 +142,7 @@ def parquet_hashes(staging: Path) -> dict[str, str]:
     }
 
 
-def git_revision() -> str:
+def git_head() -> str:
     dirty = bool(
         subprocess.run(
             ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all"],
@@ -136,12 +171,66 @@ def reject_repository_output(output: Path) -> None:
         raise ValueError(
             "output must be outside and must not contain the processing repository"
         )
-    if output.exists() and not output.is_dir():
-        raise ValueError("output must be a directory")
-    if output.exists() and any(path.name == ".git" for path in output.rglob(".git")):
-        raise ValueError(
-            "output contains a Git repository; use a disposable staging directory"
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(
+            "output must not exist; use a fresh disposable publication path"
         )
+    if any(
+        (parent / ".git").exists() or (parent / ".git").is_symlink()
+        for parent in output.parents
+    ):
+        raise ValueError("output must not be inside a Git repository")
+
+
+def atomic_rename_noreplace(source: Path, target: Path) -> None:
+    if sys.platform != "linux":
+        raise RuntimeError(
+            "atomic no-replace publication requires Linux renameat2; "
+            "refusing an unsafe rename fallback"
+        )
+    library = ctypes.CDLL(None, use_errno=True)
+    try:
+        renameat2 = library.renameat2
+    except AttributeError as error:
+        raise RuntimeError(
+            "Linux renameat2 is unavailable; refusing an unsafe rename fallback"
+        ) from error
+    renameat2.argtypes = (
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_uint,
+    )
+    renameat2.restype = ctypes.c_int
+    ctypes.set_errno(0)
+    result = renameat2(
+        AT_FDCWD,
+        os.fsencode(source),
+        AT_FDCWD,
+        os.fsencode(target),
+        RENAME_NOREPLACE,
+    )
+    if result == 0:
+        return
+    error_number = ctypes.get_errno()
+    if error_number in {errno.EEXIST, errno.ENOTEMPTY}:
+        raise FileExistsError(
+            error_number,
+            "publication target already exists",
+            str(target),
+        )
+    unsupported = {
+        errno.ENOSYS,
+        errno.EINVAL,
+        getattr(errno, "EOPNOTSUPP", errno.EINVAL),
+    }
+    if error_number in unsupported:
+        raise RuntimeError(
+            "renameat2 RENAME_NOREPLACE is unsupported; "
+            "refusing an unsafe rename fallback"
+        ) from OSError(error_number, os.strerror(error_number), str(target))
+    raise OSError(error_number, os.strerror(error_number), str(target))
 
 
 def publish(
@@ -149,27 +238,14 @@ def publish(
     output: Path,
     expected_parquet_hashes: dict[str, str],
 ) -> None:
-    backup = output.parent / f".{output.name}.previous-{os.getpid()}"
-    if backup.exists():
-        raise FileExistsError(backup)
-    moved_existing = False
-    if output.exists():
-        output.replace(backup)
-        moved_existing = True
-    try:
-        staging.replace(output)
-        validate_staging(output)
-        actual_hashes = parquet_hashes(output)
-        if actual_hashes != expected_parquet_hashes:
-            raise AssertionError("published Hugging Face Parquet hashes changed")
-    except Exception:
-        if output.exists():
-            shutil.rmtree(output)
-        if moved_existing and not output.exists():
-            backup.replace(output)
-        raise
-    if moved_existing:
-        shutil.rmtree(backup)
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(
+            "output appeared before publication; refusing to replace it"
+        )
+    validate_staging(staging)
+    if parquet_hashes(staging) != expected_parquet_hashes:
+        raise AssertionError("staged Hugging Face Parquet hashes changed")
+    atomic_rename_noreplace(staging, output)
 
 
 def resolve_output(requested_output: Path) -> Path:
@@ -181,7 +257,7 @@ def resolve_output(requested_output: Path) -> Path:
     return output
 
 
-def build_release(output: Path, revision: str) -> None:
+def build_release(output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = output.parent / f".{output.name}.staging-{os.getpid()}"
     if staging.exists():
@@ -198,7 +274,7 @@ def build_release(output: Path, revision: str) -> None:
             write_card(
                 ROOT / task / "HF_DATASET_CARD.md",
                 target / "README.md",
-                revision,
+                task,
             )
         validate_staging(staging)
         staged_hashes = parquet_hashes(staging)
@@ -215,14 +291,14 @@ def main() -> None:
     args = parser.parse_args()
 
     output = resolve_output(args.output)
-    revision = git_revision()
+    head = git_head()
     subprocess.run(
         [sys.executable, str(ROOT / "scripts/verify_outputs.py")],
         check=True,
     )
-    if git_revision() != revision:
+    if git_head() != head:
         raise RuntimeError("processing HEAD changed during release verification")
-    build_release(output, revision)
+    build_release(output)
 
 
 if __name__ == "__main__":

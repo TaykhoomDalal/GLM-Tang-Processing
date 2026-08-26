@@ -61,6 +61,16 @@ DOWNLOADS = {
         "https://raw.githubusercontent.com/gagneurlab/mtsplice/"
         "8cef8d202cee5d864786bf5a7610ce8527c6e3cc/data/gtex_psi.csv.gz"
     ),
+    "alternative-splicing/raw_data/ascot_gtex_test.csv.gz": (
+        "https://raw.githubusercontent.com/gagneurlab/mtsplice/"
+        "8cef8d202cee5d864786bf5a7610ce8527c6e3cc/"
+        "data/ascot_gtex_test.csv.gz"
+    ),
+    "alternative-splicing/raw_data/test_ascot_performance.h5": (
+        "https://raw.githubusercontent.com/gagneurlab/mtsplice/"
+        "8cef8d202cee5d864786bf5a7610ce8527c6e3cc/"
+        "data/test_ascot_performance.h5"
+    ),
     "insert-seq/raw_data/GSE178230_HV20220110_normalized_WTscreens.txt.gz": (
         "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE178nnn/GSE178230/suppl/"
         "GSE178230_HV20220110_normalized_WTscreens.txt.gz"
@@ -73,6 +83,11 @@ DOWNLOADS = {
     "GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz": (
         "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE178nnn/GSE178230/suppl/"
         "GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz"
+    ),
+    "insert-seq/raw_data/Supplementary_tables.xlsx": (
+        "https://static-content.springer.com/esm/"
+        "art%3A10.1038%2Fs41594-022-00785-9/"
+        "MediaObjects/41594_2022_785_MOESM3_ESM.xlsx"
     ),
 }
 CAGI_FILES = {

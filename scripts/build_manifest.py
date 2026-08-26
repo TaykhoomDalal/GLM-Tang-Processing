@@ -51,11 +51,11 @@ def validate_closed_outputs(manifest: dict) -> tuple[list[Path], list[Path]]:
     if expected & intermediates:
         raise AssertionError("output and intermediate allowlists overlap")
     recorded = set(manifest["outputs"])
-    if recorded != expected:
+    extra_recorded = recorded - expected
+    if extra_recorded:
         raise RuntimeError(
-            "manifest output allowlist mismatch: "
-            f"missing={sorted(expected - recorded)}, "
-            f"extra={sorted(recorded - expected)}"
+            "manifest contains outputs outside the current allowlist: "
+            f"{sorted(extra_recorded)}"
         )
 
     paths = [ROOT / relative for relative in OUTPUT_ALLOWLIST]

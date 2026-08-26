@@ -40,6 +40,12 @@ No relaxed or genome-wide fallback is used to replace benchmark inputs.
 nullable hg38 sequence comparison fields, and stable example/group IDs.
 Exact columns/types are pinned under `outputs` in `../manifest.json`.
 
+The coordinate-recovery intermediate keeps the original 200-nt hg19 window in
+`source_window_start`/`source_window_end`, separately from the two-base
+liftover anchor in `source_center_start`/`source_center_end` and the lifted
+anchor in `liftover_start`/`liftover_end`. The final Parquet's existing source
+and hg38 coordinates are unchanged.
+
 ## Sources and license
 
 - Majdandzic et al., <https://doi.org/10.1186/s13059-023-02956-3>

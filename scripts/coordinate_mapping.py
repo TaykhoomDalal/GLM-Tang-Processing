@@ -259,6 +259,14 @@ def liftover_centers(
     work_dir: Path,
     flank: int = 100,
 ) -> pd.DataFrame:
+    source_windows = coordinates[
+        ["source_id", "start", "end"]
+    ].rename(
+        columns={
+            "start": "source_window_start",
+            "end": "source_window_end",
+        }
+    )
     centers = coordinates.copy()
     centers["start"] = centers["start"].astype("int64") + flank - 1
     centers["end"] = centers["start"] + 2
@@ -267,6 +275,18 @@ def liftover_centers(
         chain,
         work_dir,
         min_match=0.95,
+    )
+    lifted = lifted.rename(
+        columns={
+            "source_start": "source_center_start",
+            "source_end": "source_center_end",
+        }
+    ).merge(
+        source_windows,
+        on="source_id",
+        how="left",
+        validate="one_to_one",
+        sort=False,
     )
     mapped = lifted["chrom"].notna()
     target_centers = (

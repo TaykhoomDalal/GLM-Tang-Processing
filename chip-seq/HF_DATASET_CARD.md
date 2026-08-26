@@ -115,6 +115,11 @@ AUPR independently for each factor.
 
 All source-BED candidates, including ambiguous alternatives, are retained in
 the processing release's coordinate-recovery sidecar.
+That intermediate distinguishes the original 200-nt hg19 source window
+(`source_window_start/end`) from the two-base source center anchor
+(`source_center_start/end`) and its lifted hg38 anchor
+(`liftover_start/end`). The dataset columns above remain the final 200-nt
+source and hg38 windows.
 
 ## hg38 annotation
 

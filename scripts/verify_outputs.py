@@ -313,18 +313,33 @@ def validate_manifest_contracts(manifest: dict) -> None:
                     raise AssertionError(f"{config_path}: expected an object")
                 require_keys(
                     config,
-                    {"path", "window_length", "rows"},
+                    {"path", "rows"},
                     config_path,
                 )
+                window_length = config.get("window_length")
+                window_lengths = config.get("window_lengths")
                 if (
                     not isinstance(config["path"], str)
                     or not config["path"]
-                    or not isinstance(config["window_length"], int)
-                    or config["window_length"] <= 0
                     or not isinstance(config["rows"], int)
                     or config["rows"] <= 0
+                    or (window_length is None) == (window_lengths is None)
                 ):
                     raise AssertionError(f"{config_path}: invalid path/length/rows")
+                if window_length is not None:
+                    expected_lengths = [window_length]
+                else:
+                    expected_lengths = window_lengths
+                if (
+                    not isinstance(expected_lengths, list)
+                    or not expected_lengths
+                    or any(
+                        not isinstance(length, int) or length <= 0
+                        for length in expected_lengths
+                    )
+                    or len(expected_lengths) != len(set(expected_lengths))
+                ):
+                    raise AssertionError(f"{config_path}: invalid window lengths")
                 if config["path"] in config_paths:
                     raise AssertionError(f"{config_path}: duplicate output path")
                 config_paths.add(config["path"])
@@ -345,7 +360,7 @@ def validate_manifest_contracts(manifest: dict) -> None:
                     config_output,
                     columns=["window_length"],
                 )["window_length"].unique().to_pylist()
-                if lengths != [config["window_length"]]:
+                if sorted(lengths) != sorted(expected_lengths):
                     raise AssertionError(f"{config_path}: window length differs")
                 source_config = config.get("source_config")
                 if source_config is not None:
@@ -430,7 +445,7 @@ def validate_manifest_contracts(manifest: dict) -> None:
         config
         for config in cagi["configs"].values()
         if "source_config" not in config
-        and config["window_length"] == notebook_window
+        and config.get("window_length") == notebook_window
     ]
     if not isinstance(notebook_window, int) or len(notebook_configs) != 1:
         raise AssertionError("CAGI notebook window must name one base config")
@@ -460,7 +475,7 @@ def validate_manifest_contracts(manifest: dict) -> None:
         "alternative-splicing.target_transform",
     )
     if (
-        transform["kind"] != "psi_logit_deviation_from_mean"
+        transform["kind"] != "psi_logit_deviation_from_mean_logit"
         or not isinstance(transform["missing_value"], (int, float))
         or not isinstance(transform["percentage_scale"], (int, float))
         or transform["percentage_scale"] <= 0
@@ -564,7 +579,7 @@ def verify_manifest(manifest: dict) -> None:
     print("manifest outputs and intermediates: all hashes and schemas match")
 
 
-def verify_lenti() -> None:
+def verify_lenti(contract: dict) -> None:
     columns = [
         "split",
         "sequence",
@@ -573,7 +588,9 @@ def verify_lenti() -> None:
         "source_index",
         "source_fold",
         "cell_line",
-        "aux_target_activity_average",
+        "aux_target_tang_normalized_activity_average",
+        "aux_target_table_s6_observed_log2_rna_dna",
+        "element_name",
         "chrom",
         "start",
         "end",
@@ -584,6 +601,11 @@ def verify_lenti() -> None:
     parquet = pd.read_parquet(ROOT / "lenti-mpra/data.parquet", columns=columns)
     workbook = load_workbook(
         ROOT / "lenti-mpra/raw_data/Table S3 - large-scale lib design.xlsx",
+        read_only=True,
+        data_only=True,
+    )
+    activity_workbook = load_workbook(
+        ROOT / "lenti-mpra/raw_data/Table S6 - folds and performance.xlsx",
         read_only=True,
         data_only=True,
     )
@@ -598,6 +620,20 @@ def verify_lenti() -> None:
     }
     offset = 0
     for cell_line in ("HepG2", "K562"):
+        activity_rows = activity_workbook[
+            f"Fold assignment, {cell_line}"
+        ].iter_rows(values_only=True)
+        activity_headers = next(activity_rows)
+        if activity_headers != (
+            "Fold",
+            "Sequence ID",
+            "Observed log2(RNA/DNA)",
+        ):
+            raise AssertionError("lenti Table S6 columns differ")
+        activity = {
+            name: (int(fold), float(value))
+            for fold, name, value in activity_rows
+        }
         sheet_name, header_row = design_sheets[cell_line]
         design_rows = workbook[sheet_name].iter_rows(
             min_row=header_row, values_only=True
@@ -638,7 +674,27 @@ def verify_lenti() -> None:
                     rows["source_fold"], np.repeat(fold, count), "lenti source folds"
                 )
                 assert_array_equal(
-                    rows["aux_target_activity_average"], averages, "lenti y_avg"
+                    rows["aux_target_tang_normalized_activity_average"],
+                    averages,
+                    "lenti normalized y_avg",
+                )
+                raw_activity = np.asarray(
+                    [
+                        activity[
+                            name.removesuffix("_Reversed:")
+                        ][1]
+                        for name in rows["element_name"]
+                    ]
+                )
+                if any(
+                    activity[name.removesuffix("_Reversed:")][0] != fold
+                    for name in rows["element_name"]
+                ):
+                    raise AssertionError("lenti Table S6 fold differs")
+                assert_array_equal(
+                    rows["aux_target_table_s6_observed_log2_rna_dna"],
+                    raw_activity,
+                    "lenti Table S6 activity",
                 )
                 assert_array_equal(
                     rows["example_id"],
@@ -693,9 +749,26 @@ def verify_lenti() -> None:
                     if row.sequence_edit_distance != edit_distance(core, genomic):
                         raise AssertionError("lenti hg38 edit distance differs")
                 offset += count
+        cell_rows = parquet[parquet["cell_line"].eq(cell_line)]
+        affine = contract["table_s6_to_tang_y_avg_affine"][cell_line]
+        residual = np.abs(
+            cell_rows["aux_target_tang_normalized_activity_average"].to_numpy()
+            - (
+                affine["slope"]
+                * cell_rows[
+                    "aux_target_table_s6_observed_log2_rna_dna"
+                ].to_numpy()
+                + affine["intercept"]
+            )
+        )
+        if residual.max() > affine["maximum_absolute_residual"]:
+            raise AssertionError(f"{cell_line}: lenti y_avg affine transform differs")
     if offset != len(parquet):
         raise AssertionError("lenti parquet has unexpected trailing rows")
-    print("lentiMPRA: ordered archive values and Table S3 metadata match")
+    print(
+        "lentiMPRA: archive y/y_avg, Table S6 activity, affine transforms, "
+        "folds, and Table S3 metadata match"
+    )
 
 
 def peak_lines(path: Path) -> list[list[str]]:
@@ -913,6 +986,31 @@ def verify_chip(manifest: dict) -> None:
             "coordinates_available",
         ]
     ].drop_duplicates("source_id")
+    recovered = pd.read_parquet(
+        ROOT
+        / "chip-seq/processed_data/coordinate_recovery/coordinates_hg38.parquet"
+    ).set_index("source_id")
+    expected_windows = source_loci.set_index("source_id")
+    assert_array_equal(
+        recovered.loc[expected_windows.index, "source_window_start"],
+        expected_windows["source_start"],
+        "ChIP recovered source-window starts",
+    )
+    assert_array_equal(
+        recovered.loc[expected_windows.index, "source_window_end"],
+        expected_windows["source_end"],
+        "ChIP recovered source-window ends",
+    )
+    assert_array_equal(
+        recovered.loc[expected_windows.index, "source_center_start"],
+        expected_windows["source_start"] + 99,
+        "ChIP recovered source-center starts",
+    )
+    assert_array_equal(
+        recovered.loc[expected_windows.index, "source_center_end"],
+        expected_windows["source_start"] + 101,
+        "ChIP recovered source-center ends",
+    )
     verification_root = ROOT / ".verification"
     temporary = verification_root / f"chip-liftover-{os.getpid()}"
     shutil.rmtree(temporary, ignore_errors=True)
@@ -1036,6 +1134,55 @@ def cagi_sources() -> dict[str, tuple[float, float]]:
     return sources
 
 
+def cagi_source_rows() -> pd.DataFrame:
+    frames = []
+    root = ROOT / "cagi-variant-effect/input_data/raw"
+    for filename in CAGI_SOURCE_FILES:
+        source_set, regulator = filename.removesuffix(".tsv").split("_", 1)
+        frame = pd.read_csv(
+            root / filename,
+            skiprows=7,
+            sep="\t",
+            header=None,
+            names=[
+                "source_chrom",
+                "source_pos",
+                "source_ref",
+                "source_alt",
+                "label",
+                "confidence",
+            ],
+        )
+        frame["source_chrom"] = "chr" + frame["source_chrom"].astype(str)
+        frame["source_strand"] = "+"
+        frame["regulator"] = regulator
+        frame["source_set"] = source_set
+        frame["source_file"] = filename
+        frame["source_row"] = np.arange(len(frame), dtype=np.int64)
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+def single_fasta_gz(path: Path, expected_name: str) -> str:
+    names = []
+    sequences = []
+    current = []
+    with gzip.open(path, "rt") as handle:
+        for line in handle:
+            if line.startswith(">"):
+                if current:
+                    sequences.append("".join(current))
+                    current = []
+                names.append(line[1:].strip())
+            else:
+                current.append(line.strip().upper())
+    if current:
+        sequences.append("".join(current))
+    if names != [expected_name] or len(sequences) != 1:
+        raise AssertionError(f"{path}: unexpected FASTA records")
+    return sequences[0]
+
+
 def cagi_expected_order(hg19: Fasta, window_length: int) -> list[str]:
     expected = []
     half_window = window_length // 2
@@ -1065,6 +1212,7 @@ def verify_cagi(contract: dict) -> None:
         name: config
         for name, config in configs.items()
         if "source_config" not in config
+        and config.get("kind") != "assay_constructs"
     }
     retained_row_counts = {config["rows"] for config in base_configs.values()}
     if len(retained_row_counts) != 1:
@@ -1162,7 +1310,7 @@ def verify_cagi(contract: dict) -> None:
     notebook_configs = [
         name
         for name, config in base_configs.items()
-        if config["window_length"] == notebook_window
+        if config.get("window_length") == notebook_window
     ]
     if len(notebook_configs) != 1:
         raise AssertionError("CAGI notebook window must map to one base config")
@@ -1230,12 +1378,169 @@ def verify_cagi(contract: dict) -> None:
                 rows["alt_sequence"],
                 "CAGI notebook alternate one-hot differs",
             )
-    print("CAGI: all model windows, targets, alleles, and hg38 metadata match")
+
+    assay_contract = contract["assay_constructs"]
+    assay = pd.read_parquet(
+        ROOT / "cagi-variant-effect" / configs["assay-constructs"]["path"]
+    )
+    source_rows = cagi_source_rows()
+    source_rows["source_index"] = np.arange(len(source_rows), dtype=np.int64)
+    source_rows = source_rows[
+        source_rows["regulator"].isin(assay_contract["alignments"])
+    ]
+    historical_lookup = {
+        row.example_id: int(row.source_index)
+        for row in next(iter(all_data.values())).itertuples(index=False)
+    }
+    assay_offset = 0
+    template_mismatch_rows = 0
+    source_reference_mismatch_rows = 0
+    for regulator, alignment in assay_contract["alignments"].items():
+        template = single_fasta_gz(
+            ROOT / "cagi-variant-effect/raw_data" / alignment["fasta"],
+            regulator,
+        )
+        query_start = alignment["query_start"]
+        query_end = alignment["query_end"]
+        aligned_query = template[query_start:query_end]
+        if alignment["genomic_strand"] == "-":
+            aligned_query = reverse_complement(aligned_query)
+        genomic = str(
+            hg19[alignment["source_chrom"]][
+                alignment["source_start"] : alignment["source_end"]
+            ]
+        ).upper()
+        mismatch_offsets = [
+            index
+            for index, (assay_base, genome_base) in enumerate(
+                zip(aligned_query, genomic)
+            )
+            if assay_base != genome_base
+        ]
+        if (
+            len(aligned_query)
+            != alignment["source_end"] - alignment["source_start"]
+            or mismatch_offsets != alignment["mismatch_offsets"]
+        ):
+            raise AssertionError(f"{regulator}: assay alignment differs")
+
+        expected = source_rows[source_rows["regulator"].eq(regulator)]
+        rows = assay.iloc[assay_offset : assay_offset + len(expected)]
+        assert_array_equal(
+            rows["source_index"],
+            expected["source_index"],
+            f"{regulator}: assay source order",
+        )
+        assert_array_equal(
+            rows["label"],
+            expected["label"],
+            f"{regulator}: assay labels",
+        )
+        assert_array_equal(
+            rows["confidence"],
+            expected["confidence"],
+            f"{regulator}: assay confidence",
+        )
+        for row, source_row in zip(
+            rows.itertuples(index=False),
+            expected.itertuples(index=False),
+        ):
+            genomic_index = (
+                int(source_row.source_pos)
+                - 1
+                - alignment["source_start"]
+            )
+            if alignment["genomic_strand"] == "+":
+                variant_index = query_start + genomic_index
+                assay_ref = source_row.source_ref
+                assay_alt = source_row.source_alt
+                expected_orientation = "forward_genomic"
+            else:
+                variant_index = query_end - 1 - genomic_index
+                assay_ref = reverse_complement(source_row.source_ref)
+                assay_alt = reverse_complement(source_row.source_alt)
+                expected_orientation = "reverse_complement_genomic"
+            reference = (
+                template[:variant_index]
+                + assay_ref
+                + template[variant_index + 1 :]
+            )
+            alternate = (
+                template[:variant_index]
+                + assay_alt
+                + template[variant_index + 1 :]
+            )
+            differences = sum(
+                left != right
+                for left, right in zip(reference, alternate)
+            )
+            historical_index = historical_lookup.get(row.example_id)
+            genomic_ref = str(
+                hg19[source_row.source_chrom][
+                    int(source_row.source_pos) - 1 : int(source_row.source_pos)
+                ]
+            ).upper()
+            if (
+                row.sequence != reference
+                or row.alt_sequence != alternate
+                or row.variant_index != variant_index
+                or row.window_length != len(template)
+                or row.assay_orientation != expected_orientation
+                or row.assay_template_ref != template[variant_index]
+                or row.assay_reference_matches_template
+                != (template[variant_index] == assay_ref)
+                or row.source_reference_matches_hg19
+                != (genomic_ref == source_row.source_ref)
+                or differences != 1
+                or row.historical_benchmark_included
+                != (historical_index is not None)
+                or (
+                    historical_index is None
+                    and not pd.isna(row.historical_source_index)
+                )
+                or (
+                    historical_index is not None
+                    and row.historical_source_index != historical_index
+                )
+            ):
+                raise AssertionError(
+                    f"{regulator}:{source_row.source_pos}: "
+                    "assay construct differs"
+                )
+            template_mismatch_rows += not row.assay_reference_matches_template
+            source_reference_mismatch_rows += (
+                not row.source_reference_matches_hg19
+            )
+        assay_offset += len(expected)
+    if (
+        assay_offset != len(assay)
+        or len(assay) != assay_contract["rows"]
+        or assay["historical_benchmark_included"].sum()
+        != assay_contract["historical_benchmark_rows"]
+        or template_mismatch_rows
+        != assay_contract["assay_template_reference_mismatch_rows"]
+        or source_reference_mismatch_rows
+        != assay_contract["source_reference_mismatch_rows"]
+    ):
+        raise AssertionError("CAGI assay construct summary differs")
+    print(
+        "CAGI: historical model windows and assay-oriented constructs, "
+        "alleles, insert alignments, targets, and hg38 metadata match"
+    )
 
 
 def logit(values: np.ndarray, epsilon: float) -> np.ndarray:
     values = np.clip(values, epsilon, 1 - epsilon)
     return np.log(values) - np.log(1 - values)
+
+
+def spearman(values: np.ndarray, predictions: np.ndarray) -> float:
+    observed = np.isfinite(values) & np.isfinite(predictions)
+    value_ranks = pd.Series(values[observed]).rank(method="average").to_numpy()
+    prediction_ranks = (
+        pd.Series(predictions[observed]).rank(method="average").to_numpy()
+    )
+    return float(np.corrcoef(value_ranks, prediction_ranks)[0, 1])
 
 
 def verify_splicing(contract: dict) -> None:
@@ -1278,24 +1583,32 @@ def verify_splicing(contract: dict) -> None:
                 psi /= transform["percentage_scale"]
                 mean /= transform["percentage_scale"]
             target = logit(psi, transform["clip_epsilon"])
-            mean_logit = logit(mean, transform["clip_epsilon"])
-            delta = target - mean_logit
+            evaluator_mean_logit = np.nanmean(target, axis=1)[:, None]
+            evaluator_delta = target - evaluator_mean_logit
+            tang_mean_logit = logit(mean, transform["clip_epsilon"])
+            tang_delta = target - tang_mean_logit
             assert_array_equal(
-                np.stack(rows["label"]), delta, "splice targets differ"
+                np.stack(rows["label"]),
+                evaluator_delta,
+                "splice evaluator targets differ",
             )
             assert_array_equal(
                 np.stack(rows["label_mask"]),
-                np.isfinite(delta),
+                np.isfinite(evaluator_delta),
                 "splice target mask differs",
             )
             assert_array_equal(
-                rows["target_mean_logit"], mean_logit[:, 0], "splice means differ"
+                np.stack(rows["aux_target_tang_delta_logit"]),
+                tang_delta,
+                "splice Tang targets differ",
             )
-            observed = np.sum(np.isfinite(delta), axis=1)
-            maximum_delta_psi = np.nanmax(
-                np.abs(1 / (1 + np.exp(-target)) - 1 / (1 + np.exp(-mean_logit))),
-                axis=1,
+            assert_array_equal(
+                rows["target_mean_logit"],
+                evaluator_mean_logit[:, 0],
+                "splice mean logits differ",
             )
+            observed = np.sum(np.isfinite(target), axis=1)
+            maximum_delta_psi = np.nanmax(np.abs(psi - mean), axis=1)
             expected_evaluation = (
                 observed >= evaluator["minimum_observed_tissues"]
             ) & (
@@ -1326,8 +1639,28 @@ def verify_splicing(contract: dict) -> None:
                     row.acceptor_sequence != acceptor
                     or row.donor_sequence != donor
                     or row.sequence != acceptor + donor
+                    or row.sequence_layout != "acceptor_400+donor_400"
                 ):
                     raise AssertionError("splicing sequence segments differ")
+                intervals = sorted(
+                    [
+                        (row.acceptor_chrom_start, row.acceptor_chrom_end),
+                        (row.donor_chrom_start, row.donor_chrom_end),
+                    ]
+                )
+                distance = intervals[1][0] - intervals[0][1]
+                relationship = (
+                    "overlapping"
+                    if distance < 0
+                    else "gapped"
+                    if distance > 0
+                    else "contiguous"
+                )
+                if (
+                    row.arm_relationship != relationship
+                    or row.arm_overlap_or_gap_length != abs(distance)
+                ):
+                    raise AssertionError("splicing arm relationship differs")
             for start in range(0, count, 256):
                 end = min(start + 256, count)
                 assert_array_equal(
@@ -1342,22 +1675,127 @@ def verify_splicing(contract: dict) -> None:
             )
             assert_array_equal(
                 delta_h5[f"y_{source_split}"][:, :, 0],
-                delta,
-                "splicing HDF5 delta target",
+                tang_delta,
+                "splicing Tang HDF5 delta target",
+            )
+            assert_array_equal(
+                seq_h5[f"m_{source_split}"][:],
+                np.repeat(tang_mean_logit, len(tissues), axis=1),
+                "splicing Tang HDF5 mean target",
             )
             offset += count
     if offset != len(data):
         raise AssertionError("splicing parquet has unexpected trailing rows")
-    print("alternative splicing: ordered source rows, masks, targets, and sequences match")
+
+    pinned_test = pd.read_csv(
+        ROOT / "alternative-splicing/raw_data/ascot_gtex_test.csv.gz",
+        index_col=0,
+    )
+    tang_test = pd.read_csv(
+        ROOT / "alternative-splicing/input_data/gtex_test_psi.csv",
+        index_col=0,
+    )
+    pd.testing.assert_frame_equal(
+        pinned_test,
+        tang_test,
+        check_dtype=False,
+        check_exact=False,
+        rtol=1e-12,
+        atol=1e-12,
+    )
+    test_rows = data[data["split"].eq("test")].reset_index(drop=True)
+    with h5py.File(
+        ROOT / "alternative-splicing/raw_data/test_ascot_performance.h5"
+    ) as performance:
+        measured = performance["measured"][:]
+        archived_target = performance["x"][:]
+        prediction = performance["x_hat"][:]
+    test_psi = tang_test[tissues].to_numpy(float)
+    test_psi[test_psi == transform["missing_value"]] = np.nan
+    test_psi /= transform["percentage_scale"]
+    if (
+        measured.shape != test_psi.shape
+        or not np.allclose(measured, test_psi, equal_nan=True, rtol=1e-12, atol=1e-12)
+        or not np.allclose(
+            archived_target,
+            np.stack(test_rows["label"]),
+            equal_nan=True,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+    ):
+        raise AssertionError("pinned MTSplice evaluator targets differ")
+    included = test_rows["evaluation_included"].to_numpy(bool)
+    metrics = np.asarray(
+        [
+            spearman(
+                archived_target[included, tissue_index],
+                prediction[included, tissue_index],
+            )
+            for tissue_index in range(len(tissues))
+        ]
+    )
+    summary = evaluator["per_tissue_spearman_summary"]
+    observed_summary = {
+        "mean": float(np.mean(metrics)),
+        "median": float(np.median(metrics)),
+        "minimum": float(np.min(metrics)),
+        "maximum": float(np.max(metrics)),
+    }
+    if (
+        len(test_rows) != evaluator["pinned_prediction_rows"]
+        or included.sum() != evaluator["included_rows"]
+        or any(
+            not np.isclose(observed_summary[name], value, rtol=0, atol=1e-12)
+            for name, value in summary.items()
+        )
+    ):
+        raise AssertionError("pinned MTSplice prediction metrics differ")
+    print(
+        "alternative splicing: Tang archive targets, evaluator-compatible "
+        "targets/metrics, masks, arm layouts, and sequences match"
+    )
 
 
-def verify_insert() -> None:
+def verify_insert(contract: dict) -> None:
     task = ROOT / "insert-seq"
     if sha256(task / "input_data/insert_dataset.h5") != sha256(
         task / "processed_data/insert_dataset.h5"
     ):
         raise AssertionError("INSERT HDF5 copy differs")
     data = pd.read_parquet(task / "data.parquet")
+    provenance = pd.read_excel(
+        task / "raw_data/Supplementary_tables.xlsx",
+        sheet_name="Supplementary Table 2",
+    )
+    source_names = []
+    source_sequences = []
+    current = []
+    with gzip.open(
+        task / "raw_data/GSE178230_sequence_inread_full.fa.gz",
+        "rt",
+    ) as handle:
+        for line in handle:
+            if line.startswith(">"):
+                if current:
+                    source_sequences.append("".join(current)[1:-1])
+                    current = []
+                source_names.append(line[1:].strip())
+            else:
+                current.append(line.strip().upper())
+    if current:
+        source_sequences.append("".join(current)[1:-1])
+    if (
+        not np.array_equal(
+            np.asarray(source_names),
+            provenance["unique_id"].astype(str).to_numpy(),
+        )
+        or not np.array_equal(
+            np.asarray(source_sequences),
+            provenance["sequence"].astype(str).str.upper().to_numpy(),
+        )
+    ):
+        raise AssertionError("INSERT Supplementary Table 2 rows differ from FASTA")
     offset = 0
     with h5py.File(task / "input_data/insert_dataset.h5") as source:
         for source_split, split in (
@@ -1382,10 +1820,97 @@ def verify_insert() -> None:
             assert_array_equal(
                 rows["aux_target_sort_seq"], targets[:, 2], "INSERT sort target"
             )
+            source_indices = rows["source_index"].to_numpy(np.int64)
+            metadata = provenance.iloc[source_indices].reset_index(drop=True)
+            assert_array_equal(
+                rows["example_id"],
+                metadata["unique_id"].astype(str),
+                "INSERT source IDs",
+            )
+            for column, source_column in (
+                ("source_category", "category"),
+                ("source_class", "class"),
+                ("source_window", "window"),
+                ("source_barcode", "barcode"),
+            ):
+                actual = rows[column].astype("string").reset_index(drop=True)
+                expected = metadata[source_column].astype("string")
+                if not actual.equals(expected):
+                    raise AssertionError(f"INSERT {column} differs")
+            expected_locus = metadata["name"].astype("string").fillna(
+                metadata["unique_id"].astype("string")
+            )
+            assert_array_equal(
+                rows["locus_group_id"],
+                expected_locus,
+                "INSERT locus groups",
+            )
+            coordinates_available = (
+                metadata[["chrom", "chromStart", "chromEnd", "strand"]]
+                .notna()
+                .all(axis=1)
+                .to_numpy()
+            )
+            assert_array_equal(
+                rows["coordinates_available"],
+                coordinates_available,
+                "INSERT coordinate availability",
+            )
+            assert_array_equal(
+                rows["is_synthetic"],
+                metadata["category"].eq("randomized_control"),
+                "INSERT synthetic controls",
+            )
+            for row, source_row, available in zip(
+                rows.itertuples(index=False),
+                metadata.itertuples(index=False),
+                coordinates_available,
+            ):
+                if available:
+                    if (
+                        row.chrom != source_row.chrom
+                        or row.start != source_row.chromStart
+                        or row.end != source_row.chromEnd
+                        or row.strand != source_row.strand
+                        or row.genome_build != "GRCm38/mm10"
+                    ):
+                        raise AssertionError("INSERT source coordinate differs")
+                elif (
+                    not pd.isna(row.chrom)
+                    or not pd.isna(row.start)
+                    or not pd.isna(row.end)
+                    or not pd.isna(row.strand)
+                    or not pd.isna(row.genome_build)
+                ):
+                    raise AssertionError("INSERT missing coordinate is not null")
             offset += count
     if offset != len(data):
         raise AssertionError("INSERT parquet has unexpected trailing rows")
-    print("INSERT-seq: archive order, sequences, and transformed targets match")
+    source_contract = contract["source_provenance"]
+    coordinate_spans = (
+        data.loc[data["coordinates_available"], "end"].astype(np.int64)
+        - data.loc[data["coordinates_available"], "start"].astype(np.int64)
+    )
+    leaking = data[data["split_leakage"]]
+    if (
+        data["coordinates_available"].sum()
+        != source_contract["rows_with_coordinates"]
+        or (~data["coordinates_available"]).sum()
+        != source_contract["rows_without_coordinates"]
+        or data["is_synthetic"].sum()
+        != source_contract["synthetic_control_rows"]
+        or (coordinate_spans == 172).sum()
+        != source_contract["source_intervals_spanning_172_nt"]
+        or (coordinate_spans == 173).sum()
+        != source_contract["source_intervals_spanning_173_nt"]
+        or len(leaking) != 848
+        or leaking["locus_group_id"].nunique() != 424
+    ):
+        raise AssertionError("INSERT provenance or split-group counts differ")
+    print(
+        "INSERT-seq: archive order/targets, Supplementary Table 2 provenance, "
+        "mm10 coordinates, synthetic controls, and split groups match"
+    )
 
 
 def verify_eclip() -> None:
@@ -1511,11 +2036,11 @@ def main() -> None:
     validate_manifest_contracts(manifest)
     verify_manifest(manifest)
     contracts = manifest["contracts"]["tasks"]
-    verify_lenti()
+    verify_lenti(contracts["lenti-mpra"])
     verify_chip(manifest)
     verify_cagi(contracts["cagi-variant-effect"])
     verify_splicing(contracts["alternative-splicing"])
-    verify_insert()
+    verify_insert(contracts["insert-seq"])
     verify_eclip()
 
 

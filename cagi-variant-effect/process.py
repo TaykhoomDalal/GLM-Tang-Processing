@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ CONFIGS = CONTRACT["configs"]
 DEFAULT_CONFIG = CONTRACT["default_config"]
 NOTEBOOK_WINDOW = CONTRACT["notebook_window_length"]
 EVALUATOR = CONTRACT["evaluator"]
+ASSAY_CONSTRUCTS = CONTRACT["assay_constructs"]
 SOURCE_FILES = (
     "challenge_IRF4.tsv",
     "challenge_TERT-HEK293T.tsv",
@@ -74,6 +76,170 @@ def read_variants(input_dir: Path) -> pd.DataFrame:
         frame["source_row"] = np.arange(len(frame), dtype=np.int64)
         frames.append(frame)
     return pd.concat(frames, ignore_index=True)
+
+
+def read_assay_insert(path: Path, expected_name: str) -> str:
+    names = []
+    sequences = []
+    current = []
+    with gzip.open(path, "rt") as handle:
+        for line in handle:
+            if line.startswith(">"):
+                if current:
+                    sequences.append("".join(current))
+                    current = []
+                names.append(line[1:].strip())
+            else:
+                current.append(line.strip().upper())
+    if current:
+        sequences.append("".join(current))
+    if names != [expected_name] or len(sequences) != 1:
+        raise AssertionError(f"unexpected assay FASTA records in {path}")
+    return sequences[0]
+
+
+def replace_base(sequence: str, index: int, base: str) -> str:
+    return sequence[:index] + base + sequence[index + 1 :]
+
+
+def assay_construct_dataset(
+    variants: pd.DataFrame,
+    retained: pd.DataFrame,
+    hg19: Fasta,
+    raw_dir: Path,
+) -> pd.DataFrame:
+    complement = str.maketrans("ACGT", "TGCA")
+    historical_indices = {
+        (row.source_file, int(row.source_row)): int(row.source_index)
+        for row in retained.itertuples(index=False)
+    }
+    frames = []
+    for regulator, alignment in ASSAY_CONSTRUCTS["alignments"].items():
+        template = read_assay_insert(
+            raw_dir / alignment["fasta"],
+            regulator,
+        )
+        query_start = alignment["query_start"]
+        query_end = alignment["query_end"]
+        source_start = alignment["source_start"]
+        source_end = alignment["source_end"]
+        source_chrom = alignment["source_chrom"]
+        genomic_strand = alignment["genomic_strand"]
+        aligned_query = template[query_start:query_end]
+        if genomic_strand == "-":
+            aligned_query = aligned_query.translate(complement)[::-1]
+        genomic = str(hg19[source_chrom][source_start:source_end]).upper()
+        mismatches = [
+            index
+            for index, (assay_base, genome_base) in enumerate(
+                zip(aligned_query, genomic)
+            )
+            if assay_base != genome_base
+        ]
+        if (
+            len(aligned_query) != source_end - source_start
+            or mismatches != alignment["mismatch_offsets"]
+        ):
+            raise AssertionError(f"{regulator}: assay insert alignment differs")
+
+        source_rows = variants[variants["regulator"].eq(regulator)].copy()
+        records = []
+        for source_index, row in source_rows.iterrows():
+            genomic_index = int(row.source_pos) - 1 - source_start
+            if genomic_strand == "+":
+                variant_index = query_start + genomic_index
+                assay_ref = row.source_ref
+                assay_alt = row.source_alt
+            else:
+                variant_index = query_end - 1 - genomic_index
+                assay_ref = row.source_ref.translate(complement)
+                assay_alt = row.source_alt.translate(complement)
+            if (
+                not 0 <= variant_index < len(template)
+                or assay_ref == assay_alt
+            ):
+                raise AssertionError(
+                    f"{regulator}:{row.source_pos}: invalid assay allele mapping"
+                )
+            reference_sequence = replace_base(
+                template,
+                variant_index,
+                assay_ref,
+            )
+            alternate_sequence = replace_base(
+                template,
+                variant_index,
+                assay_alt,
+            )
+            if (
+                reference_sequence[variant_index] != assay_ref
+                or alternate_sequence[variant_index] != assay_alt
+                or reference_sequence == alternate_sequence
+            ):
+                raise AssertionError(
+                    f"{regulator}:{row.source_pos}: assay substitution is a no-op"
+                )
+            historical_source_index = historical_indices.get(
+                (row.source_file, int(row.source_row))
+            )
+            genomic_ref = str(
+                hg19[row.source_chrom][
+                    int(row.source_pos) - 1 : int(row.source_pos)
+                ]
+            ).upper()
+            records.append(
+                {
+                    "split": "test",
+                    "sequence": reference_sequence,
+                    "label": float(row.label),
+                    "example_id": (
+                        f"{row.source_chrom}:{row.source_pos}:"
+                        f"{row.source_ref}:{row.source_alt}:"
+                        f"{regulator}:{row.source_set}"
+                    ),
+                    "alt_sequence": alternate_sequence,
+                    "source_index": np.int64(source_index),
+                    "historical_source_index": historical_source_index,
+                    "historical_benchmark_included": (
+                        historical_source_index is not None
+                    ),
+                    "window_length": np.int16(len(template)),
+                    "variant_index": np.int16(variant_index),
+                    "regulator": regulator,
+                    "source_set": row.source_set,
+                    "cell_line": EVALUATOR["cell_line_by_regulator"][regulator],
+                    "confidence": float(row.confidence),
+                    "source_file": row.source_file,
+                    "source_row": np.int64(row.source_row),
+                    "source_chrom": row.source_chrom,
+                    "source_pos": np.int64(row.source_pos),
+                    "source_ref": row.source_ref,
+                    "source_alt": row.source_alt,
+                    "source_reference_matches_hg19": (
+                        genomic_ref == row.source_ref
+                    ),
+                    "source_strand": row.source_strand,
+                    "source_genome_build": "GRCh37/hg19",
+                    "assay_orientation": (
+                        "forward_genomic"
+                        if genomic_strand == "+"
+                        else "reverse_complement_genomic"
+                    ),
+                    "assay_template_ref": template[variant_index],
+                    "assay_reference_matches_template": (
+                        template[variant_index] == assay_ref
+                    ),
+                }
+            )
+        frames.append(pd.DataFrame(records))
+    data = pd.concat(frames, ignore_index=True)
+    data["historical_source_index"] = pd.array(
+        data["historical_source_index"],
+        dtype="Int64",
+    )
+    if len(data) != ASSAY_CONSTRUCTS["rows"]:
+        raise AssertionError("CAGI assay construct row count differs")
+    return data
 
 
 def window_sequences(
@@ -417,7 +583,7 @@ def main() -> None:
     base_configs = {
         name: config
         for name, config in CONFIGS.items()
-        if "source_config" not in config
+        if "source_config" not in config and name != "assay-constructs"
     }
     expected_row_counts = {config["rows"] for config in base_configs.values()}
     if len(expected_row_counts) != 1:
@@ -430,6 +596,16 @@ def main() -> None:
     )
     retained = add_hg38_metadata(
         retained, hg38, args.chain, args.output_dir
+    )
+    assay_data = assay_construct_dataset(
+        variants,
+        retained,
+        hg19,
+        task_root / "raw_data",
+    )
+    write_parquet(
+        assay_data,
+        task_root / CONFIGS["assay-constructs"]["path"],
     )
 
     datasets = {}
@@ -461,7 +637,8 @@ def main() -> None:
     default_data = datasets[DEFAULT_CONFIG]
     print(
         f"wrote {len(default_data):,} official rows and "
-        f"{len(retained):,} rows for each model-specific window"
+        f"{len(retained):,} rows for each model-specific window, plus "
+        f"{len(assay_data):,} assay-construct rows"
     )
 
 

@@ -132,6 +132,14 @@
       "algorithm": "sha256",
       "digest": "a289fa634e0f4cdf3d5f74a9348394c43dc0b9f76683c9500b0f580e982e174f"
     },
+    "alternative-splicing/raw_data/ascot_gtex_test.csv.gz": {
+      "algorithm": "sha256",
+      "digest": "84bad44231a1da85b151edee57f8ca2c921869e768cf5aa201ca8e1ed2f898eb"
+    },
+    "alternative-splicing/raw_data/test_ascot_performance.h5": {
+      "algorithm": "sha256",
+      "digest": "c5f29b5d244631e3b2cb5717a9d6e07a39e31614599b1b39a2b3bb7500586afe"
+    },
     "insert-seq/raw_data/GSE178230_HV20220110_normalized_WTscreens.txt.gz": {
       "algorithm": "sha256",
       "digest": "795a0922ea051469ee478dd4e4966a9c67b67d23fe3fe553fe492776828456a9"
@@ -143,12 +151,16 @@
     "insert-seq/raw_data/GSE178230_sequences_unspliced_spliced_pooleddata.fa.gz": {
       "algorithm": "sha256",
       "digest": "d0871d2a7076d6a8cf1ee5b1f60fc0abc269c79ac0565914d7618dbda92d4cad"
+    },
+    "insert-seq/raw_data/Supplementary_tables.xlsx": {
+      "algorithm": "sha256",
+      "digest": "6eacdfcaee8cb50b0100f346ab5b4882ace2a01da8686463fa6ec06bc8668eaa"
     }
   },
   "outputs": {
     "lenti-mpra/data.parquet": {
-      "sha256": "cb3e4192eccaa50dfb6b11444cadfd08c8be3b4fe29d641d667e33d267e6fbfc",
-      "bytes": 61052310,
+      "sha256": "e62eb5c53893599da26d51288403428df81693e85b5ade8c32905782d2719fb0",
+      "bytes": 62229835,
       "rows": 639180,
       "schema": [
         {
@@ -217,8 +229,13 @@
           "nullable": true
         },
         {
-          "name": "aux_target_activity_average",
+          "name": "aux_target_tang_normalized_activity_average",
           "type": "float",
+          "nullable": true
+        },
+        {
+          "name": "aux_target_table_s6_observed_log2_rna_dna",
+          "type": "double",
           "nullable": true
         },
         {
@@ -1375,6 +1392,143 @@
         }
       ]
     },
+    "cagi-variant-effect/data-assay.parquet": {
+      "sha256": "b9e665c333db03928ee3843910b0d5598d55531f9c2a4cc976e9a8c642bf015f",
+      "bytes": 118192,
+      "rows": 5061,
+      "schema": [
+        {
+          "name": "split",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "example_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "alt_sequence",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "historical_source_index",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "historical_benchmark_included",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "window_length",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "variant_index",
+          "type": "int16",
+          "nullable": true
+        },
+        {
+          "name": "regulator",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_set",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "cell_line",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "confidence",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "source_file",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_row",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_pos",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_alt",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_reference_matches_hg19",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "source_strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "assay_orientation",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "assay_template_ref",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "assay_reference_matches_template",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
     "cagi-variant-effect/data.parquet": {
       "sha256": "e67145b9335c083f9ac251a541c8c46302abe0e6457bc267a5cc7e8296dba62c",
       "bytes": 213434,
@@ -1558,8 +1712,8 @@
       ]
     },
     "alternative-splicing/data.parquet": {
-      "sha256": "71b90203040b89bf667c4f6b438c3dfe9621f9534c7140b96e4ce2e0b6fc15f6",
-      "bytes": 44992233,
+      "sha256": "87f3262854e933d74782ca93e9c9fafad8daec2e44411e9d44bacd3bcd0ecd45",
+      "bytes": 63332941,
       "rows": 50956,
       "schema": [
         {
@@ -1588,6 +1742,16 @@
           "nullable": true
         },
         {
+          "name": "arm_relationship",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "arm_overlap_or_gap_length",
+          "type": "int32",
+          "nullable": true
+        },
+        {
           "name": "label",
           "type": "fixed_size_list<element: double>[56]",
           "nullable": true
@@ -1595,6 +1759,11 @@
         {
           "name": "label_mask",
           "type": "fixed_size_list<element: bool>[56]",
+          "nullable": true
+        },
+        {
+          "name": "aux_target_tang_delta_logit",
+          "type": "fixed_size_list<element: double>[56]",
           "nullable": true
         },
         {
@@ -1740,8 +1909,8 @@
       ]
     },
     "insert-seq/data.parquet": {
-      "sha256": "19e51e4a99a5f9dcbf2568c31af2ea41f79a6844ea9b75716b0d6dff3a981299",
-      "bytes": 943320,
+      "sha256": "dc6fe7ddf92ada507a537e9f7ba9c898cf9cd1a6a12d1472d2f8aa3f33caa8ce",
+      "bytes": 1114706,
       "rows": 11417,
       "schema": [
         {
@@ -1785,6 +1954,61 @@
           "nullable": true
         },
         {
+          "name": "source_category",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_class",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_window",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_barcode",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "locus_group_id",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "chrom",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "end",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "strand",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "genome_build",
+          "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "coordinates_available",
+          "type": "bool",
+          "nullable": true
+        },
+        {
           "name": "species",
           "type": "large_string",
           "nullable": true
@@ -1796,6 +2020,11 @@
         },
         {
           "name": "is_synthetic",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "split_leakage",
           "type": "bool",
           "nullable": true
         }
@@ -2567,8 +2796,8 @@
       }
     },
     "chip-seq/processed_data/coordinate_recovery/coordinates_hg38.parquet": {
-      "sha256": "fccd55cee8b63b1175b1db600306179cd7f58e7021e356cf3c96f60735c43b20",
-      "bytes": 42864217,
+      "sha256": "2400df4ef2e6a4502330fcb1210f95dcceb63efc6163f0e071711d3bb2eb2f83",
+      "bytes": 45395466,
       "rows": 255891,
       "schema": [
         {
@@ -2587,12 +2816,12 @@
           "nullable": true
         },
         {
-          "name": "source_start",
+          "name": "source_center_start",
           "type": "int64",
           "nullable": true
         },
         {
-          "name": "source_end",
+          "name": "source_center_end",
           "type": "int64",
           "nullable": true
         },
@@ -2649,6 +2878,16 @@
         {
           "name": "coordinate_resolution",
           "type": "large_string",
+          "nullable": true
+        },
+        {
+          "name": "source_window_start",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "source_window_end",
+          "type": "int64",
           "nullable": true
         },
         {
@@ -3715,8 +3954,25 @@
           "leakage_flag_column": "cross_cell_split_leakage"
         },
         "split_definition": "Released folds 1-8 train, 9 validation, 10 test; archive/code-faithful and approximately 80/10/10.",
+        "auxiliary_targets": {
+          "aux_target_tang_normalized_activity_average": "Tang HDF5 y_avg, averaged across the two assayed element orientations after Tang normalization.",
+          "aux_target_table_s6_observed_log2_rna_dna": "Observed log2(RNA/DNA) from Agarwal et al. Supplementary Table S6."
+        },
+        "table_s6_to_tang_y_avg_affine": {
+          "HepG2": {
+            "slope": 0.729122190769791,
+            "intercept": -0.219030278323376,
+            "maximum_absolute_residual": 2e-07
+          },
+          "K562": {
+            "slope": 0.484723614220912,
+            "intercept": -0.0979363991753351,
+            "maximum_absolute_residual": 2e-07
+          }
+        },
         "exclude_from_features": [
-          "aux_target_activity_average"
+          "aux_target_tang_normalized_activity_average",
+          "aux_target_table_s6_observed_log2_rna_dna"
         ]
       },
       "chip-seq": {
@@ -3846,6 +4102,57 @@
             ]
           }
         },
+        "assay_constructs": {
+          "rows": 5061,
+          "historical_benchmark_rows": 5056,
+          "source_reference_mismatch_rows": 5,
+          "assay_template_reference_mismatch_rows": 6,
+          "alignments": {
+            "F9": {
+              "fasta": "GSM3604135_F9.fa.gz",
+              "source_chrom": "chrX",
+              "source_start": 138612621,
+              "source_end": 138612924,
+              "query_start": 20,
+              "query_end": 323,
+              "genomic_strand": "+",
+              "mismatch_offsets": []
+            },
+            "LDLR": {
+              "fasta": "GSM3604144_LDLR.fa.gz",
+              "source_chrom": "chr19",
+              "source_start": 11199905,
+              "source_end": 11200225,
+              "query_start": 19,
+              "query_end": 339,
+              "genomic_strand": "+",
+              "mismatch_offsets": []
+            },
+            "PKLR": {
+              "fasta": "GSM3604148_PKLR.fa.gz",
+              "source_chrom": "chr1",
+              "source_start": 155271185,
+              "source_end": 155271656,
+              "query_start": 19,
+              "query_end": 490,
+              "genomic_strand": "-",
+              "mismatch_offsets": []
+            },
+            "SORT1": {
+              "fasta": "GSM3604152_SORT1.fa.gz",
+              "source_chrom": "chr1",
+              "source_start": 109817273,
+              "source_end": 109817874,
+              "query_start": 20,
+              "query_end": 621,
+              "genomic_strand": "+",
+              "mismatch_offsets": [
+                205,
+                316
+              ]
+            }
+          }
+        },
         "identifiers": {
           "example_id_column": "example_id",
           "stratification_columns": [
@@ -3891,6 +4198,17 @@
             "path": "data-5994-all.parquet",
             "window_length": 5994,
             "rows": 18442
+          },
+          "assay-constructs": {
+            "path": "data-assay.parquet",
+            "window_lengths": [
+              343,
+              358,
+              510,
+              640
+            ],
+            "rows": 5061,
+            "kind": "assay_constructs"
           }
         },
         "derived_sequence_columns": [
@@ -3904,14 +4222,17 @@
           "donor_sequence"
         ],
         "serialized_input_column": "sequence",
-        "sequence_layout": "Two non-contiguous, transcript-oriented 400-nt windows concatenated as acceptor then donor.",
+        "sequence_layout": "Two transcript-oriented 400-nt windows concatenated as acceptor then donor; arm_relationship records whether their genomic windows overlap, touch, or have a gap.",
         "target_column": "label",
         "target_mask_column": "label_mask",
         "target_mask_rule": "Mask missing tissue targets before any training-loss reduction; masked entries are missing and must not be treated as zero.",
-        "target_definition": "56 tissue-specific PSI logit deviations from target_mean_logit.",
+        "target_definition": "56 tissue-specific PSI logits minus the per-exon mean of the observed tissue PSI logits, matching the pinned MTSplice evaluator.",
         "target_mean_column": "target_mean_logit",
+        "auxiliary_target_columns": {
+          "aux_target_tang_delta_logit": "Tang preprocessing target: logit(tissue PSI) minus logit(mean tissue PSI)."
+        },
         "target_transform": {
-          "kind": "psi_logit_deviation_from_mean",
+          "kind": "psi_logit_deviation_from_mean_logit",
           "missing_value": -1,
           "percentage_scale": 100,
           "clip_epsilon": 1e-05
@@ -3987,7 +4308,15 @@
           "metric": "Spearman correlation",
           "minimum_observed_tissues": 10,
           "minimum_max_absolute_psi_deviation": 0.2,
-          "require_label_mask": true
+          "require_label_mask": true,
+          "pinned_prediction_rows": 11840,
+          "included_rows": 1621,
+          "per_tissue_spearman_summary": {
+            "mean": 0.25732986727719737,
+            "median": 0.261445680727163,
+            "minimum": 0.11180069000694697,
+            "maximum": 0.407954636931494
+          }
         },
         "identifiers": {
           "example_id_column": "example_id",
@@ -3999,6 +4328,7 @@
         },
         "exclude_from_features": [
           "target_mean_logit",
+          "aux_target_tang_delta_logit",
           "target_observed_tissue_count",
           "evaluation_included"
         ]
@@ -4019,11 +4349,27 @@
         "evaluation_split": "test",
         "identifiers": {
           "example_id_column": "example_id",
-          "stratification_columns": [],
-          "leakage_group_columns": [],
+          "stratification_columns": [
+            "source_category"
+          ],
+          "leakage_group_columns": [
+            "locus_group_id"
+          ],
           "bootstrap_unit_columns": [
-            "example_id"
-          ]
+            "locus_group_id"
+          ],
+          "leakage_flag_column": "split_leakage"
+        },
+        "source_provenance": {
+          "table": "Vlaming et al. Supplementary Table 2",
+          "coordinate_build": "GRCm38/mm10",
+          "coordinate_indexing": "0-based-half-open",
+          "rows_with_coordinates": 10346,
+          "rows_without_coordinates": 1071,
+          "synthetic_control_category": "randomized_control",
+          "synthetic_control_rows": 1059,
+          "source_intervals_spanning_172_nt": 6,
+          "source_intervals_spanning_173_nt": 10340
         },
         "exclude_from_features": [
           "raw_total_rna",

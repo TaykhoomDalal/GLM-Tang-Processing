@@ -20,7 +20,7 @@ TISSUES = CONTRACT["tissue_order"]
 TARGET_TRANSFORM = CONTRACT["target_transform"]
 VALIDATION_FILTER = CONTRACT["validation_filter"]
 EVALUATOR = CONTRACT["evaluator"]
-if TARGET_TRANSFORM["kind"] != "psi_logit_deviation_from_mean":
+if TARGET_TRANSFORM["kind"] != "psi_logit_deviation_from_mean_logit":
     raise ValueError("unsupported alternative-splicing target transform")
 BASE_TO_INDEX = {base: index for index, base in enumerate("ACGT")}
 
@@ -38,10 +38,6 @@ def encode(sequence: str) -> np.ndarray:
         if column is not None:
             onehot[index, column] = 1
     return onehot
-
-
-def sigmoid(values: np.ndarray) -> np.ndarray:
-    return 1 / (1 + np.exp(-values))
 
 
 def source_splits(raw_path: Path) -> dict[str, pd.DataFrame]:
@@ -157,10 +153,16 @@ def main() -> None:
                 psi /= TARGET_TRANSFORM["percentage_scale"]
                 mean /= TARGET_TRANSFORM["percentage_scale"]
             target = logit(psi)
-            mean_logit = logit(mean)
-            delta = target - mean_logit
+            evaluator_mean_logit = np.nanmean(target, axis=1)[:, None]
+            evaluator_delta = target - evaluator_mean_logit
+            tang_mean_logit = logit(mean)
+            tang_delta = target - tang_mean_logit
             target_with_mean = np.stack(
-                [delta, np.repeat(mean_logit, len(TISSUES), axis=1)], axis=-1
+                [
+                    tang_delta,
+                    np.repeat(tang_mean_logit, len(TISSUES), axis=1),
+                ],
+                axis=-1,
             )
 
             count = len(source)
@@ -173,7 +175,7 @@ def main() -> None:
             seq_h5.create_dataset(f"y_{source_split}", data=target)
             seq_h5.create_dataset(
                 f"m_{source_split}",
-                data=np.repeat(mean_logit, len(TISSUES), axis=1),
+                data=np.repeat(tang_mean_logit, len(TISSUES), axis=1),
             )
             delta_h5.create_dataset(f"y_{source_split}", data=target_with_mean)
 
@@ -197,13 +199,38 @@ def main() -> None:
                 acceptor_sequences.append(acceptor)
                 donor_sequences.append(donor)
 
-            observed = np.sum(~np.isnan(target), axis=1)
-            maximum_delta_psi = np.nanmax(
-                np.abs(sigmoid(target) - sigmoid(mean_logit)), axis=1
-            )
+            observed = np.sum(np.isfinite(target), axis=1)
+            maximum_delta_psi = np.nanmax(np.abs(psi - mean), axis=1)
             plus = source["strand"].eq("+").to_numpy()
             exon_start = source["exon_start"].to_numpy(np.int64)
             exon_end = source["exon_end"].to_numpy(np.int64)
+            acceptor_chrom_start = np.where(
+                plus, exon_start - 301, exon_end - 100
+            )
+            acceptor_chrom_end = np.where(
+                plus, exon_start + 99, exon_end + 300
+            )
+            donor_chrom_start = np.where(
+                plus, exon_end - 100, exon_start - 301
+            )
+            donor_chrom_end = np.where(
+                plus, exon_end + 300, exon_start + 99
+            )
+            left_end = np.where(
+                acceptor_chrom_start < donor_chrom_start,
+                acceptor_chrom_end,
+                donor_chrom_end,
+            )
+            right_start = np.maximum(
+                acceptor_chrom_start,
+                donor_chrom_start,
+            )
+            arm_distance = right_start - left_end
+            arm_relationship = np.where(
+                arm_distance < 0,
+                "overlapping",
+                np.where(arm_distance > 0, "gapped", "contiguous"),
+            )
             parquet_frames.append(
                 pd.DataFrame(
                     {
@@ -211,10 +238,20 @@ def main() -> None:
                         "sequence": sequences,
                         "acceptor_sequence": acceptor_sequences,
                         "donor_sequence": donor_sequences,
-                        "sequence_layout": "acceptor_400+donor_400_noncontiguous",
-                        "label": [row.tolist() for row in delta],
+                        "sequence_layout": "acceptor_400+donor_400",
+                        "arm_relationship": arm_relationship,
+                        "arm_overlap_or_gap_length": np.abs(
+                            arm_distance
+                        ).astype(np.int32),
+                        "label": [
+                            row.tolist() for row in evaluator_delta
+                        ],
                         "label_mask": [
-                            row.tolist() for row in np.isfinite(delta)
+                            row.tolist()
+                            for row in np.isfinite(evaluator_delta)
+                        ],
+                        "aux_target_tang_delta_logit": [
+                            row.tolist() for row in tang_delta
                         ],
                         "example_id": source["exon_id"].astype(str).to_numpy(),
                         "source_index": source.index.to_numpy(np.int64),
@@ -231,7 +268,7 @@ def main() -> None:
                         "genome_build": "GRCh38/hg38",
                         "sequence_matches_hg38": True,
                         "coordinates_source_provided": True,
-                        "target_mean_logit": mean_logit[:, 0],
+                        "target_mean_logit": evaluator_mean_logit[:, 0],
                         "target_observed_tissue_count": observed.astype(np.int16),
                         "evaluation_included": (
                             observed >= EVALUATOR["minimum_observed_tissues"]
@@ -244,23 +281,15 @@ def main() -> None:
                         ),
                         "acceptor_window_start": np.zeros(count, dtype=np.int16),
                         "acceptor_window_end": np.full(count, 400, dtype=np.int16),
-                        "acceptor_chrom_start": np.where(
-                            plus, exon_start - 301, exon_end - 100
-                        ),
-                        "acceptor_chrom_end": np.where(
-                            plus, exon_start + 99, exon_end + 300
-                        ),
+                        "acceptor_chrom_start": acceptor_chrom_start,
+                        "acceptor_chrom_end": acceptor_chrom_end,
                         "acceptor_junction_in_sequence": np.full(
                             count, 300, dtype=np.int16
                         ),
                         "donor_window_start": np.full(count, 400, dtype=np.int16),
                         "donor_window_end": np.full(count, 800, dtype=np.int16),
-                        "donor_chrom_start": np.where(
-                            plus, exon_end - 100, exon_start - 301
-                        ),
-                        "donor_chrom_end": np.where(
-                            plus, exon_end + 300, exon_start + 99
-                        ),
+                        "donor_chrom_start": donor_chrom_start,
+                        "donor_chrom_end": donor_chrom_end,
                         "donor_junction_in_sequence": np.full(
                             count, 500, dtype=np.int16
                         ),
@@ -282,7 +311,7 @@ def main() -> None:
     data = pd.concat(parquet_frames, ignore_index=True)
     arrays = []
     for column in data.columns:
-        if column == "label":
+        if column in {"label", "aux_target_tang_delta_logit"}:
             values = np.stack(data[column].to_numpy()).astype(np.float64)
             arrays.append(
                 pa.FixedSizeListArray.from_arrays(

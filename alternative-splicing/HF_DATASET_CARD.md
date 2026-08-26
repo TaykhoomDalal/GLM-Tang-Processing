@@ -59,7 +59,7 @@ which leaves the 1,088 rows published here.
 
 ## Model input
 
-The model receives two non-contiguous, transcript-oriented 400 nt inputs:
+The model receives two transcript-oriented 400 nt inputs:
 
 ```text
 acceptor_sequence = 300 nt upstream intron + 100 nt exon
@@ -72,9 +72,9 @@ donor_sequence    = 100 nt exon + 300 nt downstream intron
 acceptor_sequence + donor_sequence
 ```
 
-It is not one contiguous genomic interval. Generic sequence models should
-consume the two explicit sequence columns or otherwise respect the boundary at
-index 400.
+The two genomic arms overlap in 42,374 rows, are contiguous in 103, and have a
+gap in 8,479. Generic sequence models should consume the two explicit sequence
+columns or otherwise respect the serialization boundary at index 400.
 
 ## Target representation
 
@@ -83,10 +83,11 @@ For each exon and tissue:
 1. source PSI `-1` becomes missing;
 2. percentage PSI is divided by 100;
 3. PSI is clipped to `[1e-5, 1 - 1e-5]`;
-4. PSI and the per-exon mean are logit transformed;
+4. observed tissue PSI values are logit transformed;
 5. the target is:
 
 ```text
+target_mean_logit = mean(logit(observed tissue PSI))
 label[tissue] = logit(PSI[tissue]) - target_mean_logit
 ```
 
@@ -110,13 +111,33 @@ absolute_logit = label + target_mean_logit
 psi = sigmoid(absolute_logit)
 ```
 
-The released model uses a masked KL-like loss. To reproduce its evaluation,
-iterate over tissues and compute Spearman correlation between prediction and
-`label[tissue]` using only test rows for which both
+Tang's preprocessing notebook used a different training target,
+`logit(PSI) - logit(mean PSI)`. It is retained as
+`aux_target_tang_delta_logit`, and the processing-only `delta_logit.h5`
+intermediate preserves the exact Tang layout. The primary `label` follows the
+pinned MTSplice evaluator, whose archived `x` array uses
+`logit(PSI) - mean(logit PSI)`.
+
+Tang's scalar `logit(mean PSI)` baseline is derivable for observed tissues as:
+
+```python
+tang_logit_mean_psi = (
+    label + target_mean_logit - aux_target_tang_delta_logit
+)
+```
+
+The released model trains with the Tang auxiliary target and a masked KL-like
+loss. To reproduce the pinned evaluator, iterate over tissues and compute
+Spearman correlation between prediction and `label[tissue]` using only test
+rows for which both
 `evaluation_included == True` and `label_mask[tissue] == True`. Do not score a
 missing tissue merely because the exon is evaluation eligible. The paper figure
 text calls the metric Pearson, so users should state explicitly which protocol
 they follow.
+
+The pinned MTSplice prediction artifact reproduces 56 per-tissue Spearman
+correlations on 1,621 eligible test rows: mean 0.25733, median 0.26145,
+minimum 0.11180, and maximum 0.40795.
 
 ## Tissue order
 
@@ -191,8 +212,10 @@ display to match it.
 |---|---|
 | `split`, `example_id`, `source_index` | Released partition, ASCOT exon ID, and source CSV index. |
 | `sequence`, `acceptor_sequence`, `donor_sequence`, `sequence_layout` | Serialized and explicit two-arm model inputs. |
+| `arm_relationship`, `arm_overlap_or_gap_length` | Whether the genomic arm windows overlap, are contiguous, or have a gap, plus the corresponding length (zero when contiguous). |
 | `label`, `label_mask` | Fixed-size 56-value delta-logit target and observation mask. |
-| `target_mean_logit`, `target_observed_tissue_count` | Target-derived baseline and number of observed tissues; not input features. |
+| `target_mean_logit`, `target_observed_tissue_count` | Evaluator mean-logit baseline and number of observed tissues; not input features. |
+| `aux_target_tang_delta_logit` | Tang notebook target, retained for historical training reproduction; not an input feature. |
 | `evaluation_included` | At least 10 observed tissues and maximum PSI deviation from the exon mean of at least 0.2. |
 | `chrom`, `start`, `end`, `strand` | Zero-based, half-open hg38 exon coordinates and transcript strand. |
 | `intron_start`, `intron_end` | Zero-based, half-open ASCOT exon-boundary interval. |

@@ -59,6 +59,11 @@ def main() -> None:
         type=Path,
         default=task_root / "raw_data" / "GSE178230_sequence_inread_full.fa.gz",
     )
+    parser.add_argument(
+        "--source-workbook",
+        type=Path,
+        default=task_root / "raw_data" / "Supplementary_tables.xlsx",
+    )
     parser.add_argument("--parquet", type=Path, default=task_root / "data.parquet")
     args = parser.parse_args()
 
@@ -67,8 +72,26 @@ def main() -> None:
 
     source_names, source_sequences = read_source_sequences(args.source_fasta)
     source_table = pd.read_csv(args.source_table, sep="\t")
-    if len(source_sequences) != len(source_table):
-        raise AssertionError("INSERT-seq source FASTA and table row counts differ")
+    provenance = pd.read_excel(
+        args.source_workbook,
+        sheet_name="Supplementary Table 2",
+    )
+    if (
+        len(source_sequences) != len(source_table)
+        or len(source_sequences) != len(provenance)
+        or not np.array_equal(
+            np.asarray(source_names),
+            provenance["unique_id"].astype(str).to_numpy(),
+        )
+        or not np.array_equal(
+            np.asarray(source_sequences),
+            provenance["sequence"].astype(str).str.upper().to_numpy(),
+        )
+    ):
+        raise AssertionError(
+            "INSERT-seq source FASTA, measurement table, and "
+            "Supplementary Table 2 differ"
+        )
     source_lookup = {sequence: index for index, sequence in enumerate(source_sequences)}
     if len(source_lookup) != len(source_sequences):
         raise AssertionError("INSERT-seq source sequences are not unique")
@@ -90,6 +113,22 @@ def main() -> None:
             if not np.array_equal(expected_targets, targets, equal_nan=True):
                 raise AssertionError(f"INSERT-seq targets differ for {source_split}")
             count = len(targets)
+            source_metadata = provenance.iloc[source_indices].reset_index(drop=True)
+            coordinates_available = (
+                source_metadata[
+                    ["chrom", "chromStart", "chromEnd", "strand"]
+                ]
+                .notna()
+                .all(axis=1)
+                .to_numpy()
+            )
+            locus_group_id = source_metadata["name"].astype("string")
+            locus_group_id = locus_group_id.fillna(
+                pd.Series(
+                    [source_names[index] for index in source_indices],
+                    dtype="string",
+                )
+            )
             frames.append(
                 pd.DataFrame(
                     {
@@ -103,14 +142,64 @@ def main() -> None:
                         "raw_total_rna": targets[:, 0],
                         "aux_target_run_on_rna": targets[:, 1],
                         "aux_target_sort_seq": targets[:, 2],
+                        "source_category": source_metadata[
+                            "category"
+                        ].astype("string"),
+                        "source_class": source_metadata[
+                            "class"
+                        ].astype("string"),
+                        "source_window": source_metadata[
+                            "window"
+                        ].astype("string"),
+                        "source_barcode": source_metadata[
+                            "barcode"
+                        ].astype("string"),
+                        "locus_group_id": locus_group_id,
+                        "chrom": source_metadata["chrom"].astype("string"),
+                        "start": pd.array(
+                            source_metadata["chromStart"],
+                            dtype="Int64",
+                        ),
+                        "end": pd.array(
+                            source_metadata["chromEnd"],
+                            dtype="Int64",
+                        ),
+                        "strand": source_metadata["strand"].astype("string"),
+                        "genome_build": pd.array(
+                            np.where(
+                                coordinates_available,
+                                "GRCm38/mm10",
+                                None,
+                            ),
+                            dtype="string",
+                        ),
+                        "coordinates_available": coordinates_available,
                         "species": "Mus musculus",
                         "cell_type": "mouse embryonic stem cell",
-                        "is_synthetic": True,
+                        "is_synthetic": source_metadata["category"]
+                        .eq("randomized_control")
+                        .to_numpy(),
                     }
                 )
             )
 
     data = pd.concat(frames, ignore_index=True)
+    data["split_leakage"] = (
+        data.groupby("locus_group_id")["split"].transform("nunique").gt(1)
+    )
+    coordinate_spans = data.loc[
+        data["coordinates_available"],
+        "end",
+    ].astype(np.int64) - data.loc[
+        data["coordinates_available"],
+        "start",
+    ].astype(np.int64)
+    if (
+        data["coordinates_available"].sum() != 10_346
+        or data["is_synthetic"].sum() != 1_059
+        or set(coordinate_spans) != {172, 173}
+    ):
+        raise AssertionError("INSERT-seq provenance counts differ")
     write_parquet(data, args.parquet)
     if len(data) != 11_417 or len(pd.read_parquet(args.parquet)) != len(data):
         raise AssertionError("INSERT-seq row count mismatch")

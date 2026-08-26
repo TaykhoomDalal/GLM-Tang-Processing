@@ -23,9 +23,9 @@ configs:
 
 # GLM-Tang Task 5: INSERT-seq RNA Output
 
-This dataset contains the synthetic reporter task used in Task 5 of Tang et
-al. Given a 173 nt transcribed insert, predict normalized total RNA output in
-mouse embryonic stem cells.
+This dataset contains the reporter task used in Task 5 of Tang et al. Given a
+173 nt transcribed insert, predict normalized total RNA output in mouse
+embryonic stem cells.
 
 ## Loading
 
@@ -62,9 +62,9 @@ sequence = geo_sequence[1:-1]
 
 Every archived sequence maps uniquely to one GEO source row.
 
-These inserts are synthetic reporter sequences rather than reference-genome
-windows. The dataset intentionally has no `chrom`, `start`, `end`, or
-`strand`.
+Most inserts are source-defined mm10 regions, while randomized controls are
+synthetic. Nullable source coordinates and explicit provenance distinguish
+the two cases.
 
 ## Target contract
 
@@ -103,9 +103,13 @@ These are targets/measurements, not sequence features.
 | `raw_total_rna` | Raw `totalRNA_average` assay value. |
 | `aux_target_run_on_rna` | `runonRNA_average`. |
 | `aux_target_sort_seq` | `sortseq_average`. |
+| `source_category`, `source_class`, `source_window`, `source_barcode` | Supplementary Table 2 design provenance. |
+| `locus_group_id`, `split_leakage` | Source `name` (unique-ID fallback for unnamed rows) and whether that group spans archived partitions. |
+| `chrom`, `start`, `end`, `strand`, `genome_build` | Nullable source-provided zero-based, half-open GRCm38/mm10 coordinates. |
+| `coordinates_available` | Whether all four source coordinate fields are present. |
 | `species` | Always `Mus musculus`. |
 | `cell_type` | Always `mouse embryonic stem cell`. |
-| `is_synthetic` | Always true. |
+| `is_synthetic` | True only for `randomized_control` rows. |
 
 The released code trains with mean-squared error and reports test Pearson
 correlation and MSE on `label`.
@@ -119,6 +123,16 @@ to recreate that unpublished selection from all GEO rows.
 
 All archived assay values equal an explicit float32 conversion of the GEO
 table values.
+
+Supplementary Table 2 provides coordinates for 10,346 rows. The remaining
+1,071 rows include 1,059 randomized controls and 12 non-synthetic mRNA-end
+rows with no published locus. Six source intervals span 172 bases even though
+the corresponding assay sequence is 173 nt; these values are preserved as
+source provenance rather than silently adjusted. No hg38 mapping is claimed.
+
+The archived split contains 424 `locus_group_id` values in multiple
+partitions, affecting 848 rows. Group-aware evaluation should use
+`locus_group_id` and inspect `split_leakage`.
 
 ## Processing and verification
 

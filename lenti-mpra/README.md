@@ -15,7 +15,16 @@ test. This matches the released code/archive and is approximately 80/10/10,
 despite the paper Methods text describing 70/10/20.
 
 `label` is the orientation-specific `y` value. The orientation-averaged
-`y_avg` value is retained only as `aux_target_activity_average`.
+Tang `y_avg` value is retained as
+`aux_target_tang_normalized_activity_average`. The exact Supplementary Table
+S6 `Observed log2(RNA/DNA)` value is joined by fold and element name as
+`aux_target_table_s6_observed_log2_rna_dna`; reversed design names map back to
+their unsuffixed Table S6 element.
+
+The join covers every row. Tang `y_avg` is an affine normalization of the
+Table S6 value: slope/intercept 0.7291221908/-0.2190302783 in HepG2 and
+0.4847236142/-0.0979363992 in K562 (maximum residual below `2e-7`). Primary
+`label` and all HDF5 fold semantics remain unchanged.
 
 ## Output
 

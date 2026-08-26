@@ -38,6 +38,10 @@ configs:
   data_files:
   - split: test
     path: all-5994.parquet
+- config_name: assay-constructs
+  data_files:
+  - split: test
+    path: assay-constructs.parquet
 ---
 
 # GLM-Tang Task 3: CAGI Regulatory Variant Effects
@@ -58,9 +62,12 @@ effect.
 | `all-998` | 18,442 | 998 nt | DNABERT2 and HyenaDNA model input. |
 | `all-4096` | 18,442 | 4,096 nt | Sei model input and notebook-compatible one-hot output. |
 | `all-5994` | 18,442 | 5,994 nt | Nucleotide Transformer model input. |
+| `assay-constructs` | 5,061 | 343–640 nt | Full GEO insert pairs in assay orientation; construct-faithful analysis, not a Tang model window. |
 
 Use `paper-230` for the paper-level benchmark unless reproducing a specific
-released model notebook that requires another sequence length.
+released model notebook that requires another sequence length. Use
+`assay-constructs` only when the physical reporter insert, rather than the
+historical genomic model window, is the intended sequence context.
 
 ## Loading
 
@@ -102,7 +109,8 @@ reproduced; the dataset does not silently modify the signed experimental
 
 ## Sequence and allele contract
 
-`sequence` and `alt_sequence` are exact GRCh37/hg19 benchmark inputs.
+In `paper-230` and the five `all-*` configs, `sequence` and `alt_sequence` are
+exact GRCh37/hg19 benchmark inputs.
 
 - They differ at exactly `variant_index`.
 - `variant_index = window_length // 2 - 1`.
@@ -120,6 +128,23 @@ The explicit hg38 derivative is stored separately:
 No model should substitute the hg38 fields when reproducing Tang's original
 benchmark input.
 
+### Assay-oriented config
+
+In `assay-constructs`, `sequence` and `alt_sequence` are full GEO insert
+constructs. F9 (343 nt), LDLR (358 nt), and SORT1 (640 nt) use forward-genomic
+orientation; PKLR (510 nt) uses the reverse complement. Every pair differs at
+exactly one focal base.
+
+The pinned insert alignments are exact for F9, LDLR, and PKLR. SORT1 aligns
+across 601 genomic bases with two template/reference mismatches, at hg19
+positions 109817479 and 109817590; six rows cover those loci. The builder
+inserts both declared alleles into the template, so none of those pairs is a
+no-op. Three F9 and two SORT1 variants at insert index 19 are real assay
+constructs just outside the exact genomic alignment; their source/assay
+reference is `C` while hg19 has `G`. Consequently this view has 5,061 rows,
+while `historical_benchmark_included` is true for the 5,056 rows that also pass
+Tang's genomic reference check.
+
 ## Columns
 
 | Column group | Description |
@@ -134,6 +159,13 @@ benchmark input.
 | `liftover_unique`, `liftover_strand`, `allele_transformation` | Liftover confidence/orientation and any allele reverse complementation. |
 | `hg38_sequence`, `hg38_alt_sequence` | Derived GRCh38 reference/alternate sequence pair at the same context length. |
 | `sequence_matches_hg38` | Whether the exact hg19 benchmark sequence equals the derived hg38 sequence. |
+
+The assay config instead uses `source_file`/`source_row` provenance,
+`historical_source_index`, `historical_benchmark_included`,
+`source_reference_matches_hg19`, `assay_orientation`, `assay_template_ref`,
+and `assay_reference_matches_template`. It has no full-insert genomic interval:
+the aligned genomic segment and vector flanks do not define one contiguous
+reference-genome window.
 
 ## Processing decisions
 
@@ -154,8 +186,9 @@ member order and stable `example_id` values.
 ## Processing and verification
 
 The input TSV checks, exact model-length extraction, one-hot reconstruction,
-liftover validation, target verification, and the root manifest contract
-are documented at stable repository links:
+GEO insert alignment and focal-substitution checks, liftover validation,
+target verification, and the root manifest contract are documented at stable
+repository links:
 
 - Processing repository:
   https://github.com/TaykhoomDalal/GLM-Tang-Processing/tree/main

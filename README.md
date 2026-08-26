@@ -42,9 +42,9 @@ task rather than in additional cross-cutting sidecars.
   replacement.
 - Paired or non-contiguous inputs retain explicit component columns and document
   any serialized `sequence` layout.
-- `label` is the task-native target transformation consumed by the released
-  training code. Raw and auxiliary targets use explicit names and are excluded
-  from features.
+- `label` is the declared primary model/evaluation target. Historical training
+  targets that differ from the authoritative evaluator use explicit auxiliary
+  names and are excluded from features.
 - `example_id` is a stable row identifier. Strata, leakage groups, and
   bootstrap units are separate declarations.
 - hg38 derivatives use explicit names such as `hg38_sequence`.
@@ -67,6 +67,7 @@ lenti-mpra/data.parquet
 chip-seq/data.parquet
 cagi-variant-effect/data.parquet          # official 5,056-row, 230-nt view
 cagi-variant-effect/data-{230,512,998,4096,5994}-all.parquet
+cagi-variant-effect/data-assay.parquet    # 5,061 full GEO assay constructs
 alternative-splicing/data.parquet
 insert-seq/data.parquet
 eclip-seq/data.parquet
@@ -89,8 +90,8 @@ download and verification scripts consume these records.
 | ChIP-seq archive | GradientCorrection Zenodo [7011631](https://doi.org/10.5281/zenodo.7011631) | MD5 `dee49db53a610b52cc55d449d1bb51a9` |
 | ChIP-seq peaks | Majdandzic Table S1 and pinned ENCODE BEDs | Accessions, experiments, paths, and MD5s in `manifest.json` |
 | CAGI assay | GEO [GSE126550](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE126550) | GSM3604135, GSM3604144, GSM3604148, GSM3604152 |
-| ASCOT/MTSplice | [`gagneurlab/mtsplice` commit `8cef8d2`](https://github.com/gagneurlab/mtsplice/tree/8cef8d202cee5d864786bf5a7610ce8527c6e3cc/data) | MD5 `fe3ea1db87a8e1bb41cb0c19f408e68a` |
-| INSERT-seq | GEO [GSE178230](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178230) | Table MD5 `a9dc399698217d6154c9f9a6a8300f13`; FASTA MD5 `3f6665b445e0dc4e42faf58a3b09642c` |
+| ASCOT/MTSplice | [`gagneurlab/mtsplice` commit `8cef8d2`](https://github.com/gagneurlab/mtsplice/tree/8cef8d202cee5d864786bf5a7610ce8527c6e3cc/data) | PSI, evaluator target, and prediction-artifact hashes in `manifest.json` |
+| INSERT-seq | GEO [GSE178230](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE178230) and Vlaming Supplementary Table 2 | Measurement, FASTA, and workbook hashes in `manifest.json` |
 | eCLIP | [ENCODE K562 eCLIP](https://www.encodeproject.org/) | Historical file manifest unavailable; Tang HDF5 is authoritative |
 
 Tang's archive is CC BY 4.0 and its code is MIT. Task READMEs and
@@ -164,11 +165,11 @@ Arrow/HDF5 schema, then independently checks:
 
 | Task | Independent checks |
 |---|---|
-| lentiMPRA | Row/fold order, one-hot inputs, labels, `y_avg`, HDF5 repacking, Table S3 coordinates, and hg38 comparisons |
-| ChIP-seq | HDF5 order/labels, published peak and DNase BED membership, exact hg19 windows, strict center liftover, and hg38 sequences |
-| CAGI | Contract-defined windows, TSV labels/confidence, hg19/hg38 alleles and sequences, official subset, and notebook one-hot arrays |
-| Alternative splicing | Archived order, contract-defined target/mask/evaluator rules, hg38 segment extraction, one-hot arrays, and HDF5 logits |
-| INSERT-seq | Byte-identical HDF5 copy, sequences, assay values, auxiliary targets, and `log1p` label |
+| lentiMPRA | Row/fold order, one-hot inputs, labels, Tang `y_avg`, Table S6 activity/affine transforms, HDF5 repacking, Table S3 coordinates, and hg38 comparisons |
+| ChIP-seq | HDF5 order/labels, published peak and DNase BED membership, separate source-window/center-anchor fields, strict center liftover, and hg38 sequences |
+| CAGI | Historical model windows plus full assay-oriented GEO constructs, focal substitutions, insert alignments, TSV targets/confidence, liftover, official subset, and notebook one-hot arrays |
+| Alternative splicing | Tang archive target, evaluator-compatible target and pinned prediction metrics, masks, per-row arm layout, hg38 extraction, one-hot arrays, and Tang HDF5 logits |
+| INSERT-seq | Byte-identical HDF5 copy, sequences/targets, Supplementary Table 2 provenance, mm10 coordinates, synthetic-control status, and split grouping |
 | eCLIP | Byte-identical HDF5 copies, row order, sequences, labels, and selected hg38 coordinate extraction |
 
 Terminology used throughout the task READMEs:
@@ -189,8 +190,9 @@ quantified impact is:
 | ChIP-seq | 30 / 374,616 | 1,374 mapped rows differ; 3,743 edits, maximum 50 | 565 rows have multiple source-BED candidates |
 | CAGI paper-230 | 0 / 5,056 | 0 differ | All official variants lift uniquely |
 | CAGI all-loci | 0 / 18,442 | 1,773 MSMB rows reverse-complement on hg38 | All variants lift uniquely |
+| CAGI assay constructs | Not a single genomic window | Full reporter inserts | PKLR is reverse-complement oriented; SORT1 has two template/reference mismatches; 5 boundary variants are assay-only |
 | Alternative splicing | 0 | 0 differ | ASCOT supplies coordinates |
-| INSERT-seq | Not applicable | Not applicable | Synthetic inserts have no genomic locus |
+| INSERT-seq | 1,071 / 11,417 source loci unavailable | No hg38 derivative | 10,346 source-provided mm10 loci; only 1,059 randomized controls are synthetic |
 | eCLIP | 0 | 0 differ | 3,620 rows have multiple minimap2-reported exact loci; 123 remain preferred-tier ambiguous; counts are not exhaustive enumeration |
 
 ## Hugging Face release

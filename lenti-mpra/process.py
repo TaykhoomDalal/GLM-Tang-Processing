@@ -58,6 +58,27 @@ def design_metadata(workbook, cell_line: str) -> dict[str, dict]:
     return lookup
 
 
+def activity_metadata(workbook, cell_line: str) -> dict[str, dict]:
+    sheet = workbook[f"Fold assignment, {cell_line}"]
+    rows = sheet.iter_rows(values_only=True)
+    headers = next(rows)
+    if headers != (
+        "Fold",
+        "Sequence ID",
+        "Observed log2(RNA/DNA)",
+    ):
+        raise AssertionError(f"{cell_line}: unexpected Table S6 columns")
+    lookup = {}
+    for fold, name, activity in rows:
+        if name in lookup:
+            raise AssertionError(f"{cell_line}: duplicate Table S6 name {name}")
+        lookup[name] = {
+            "fold": int(fold),
+            "activity": float(activity),
+        }
+    return lookup
+
+
 def flipped_strand(strand: str) -> str:
     return "-" if strand == "+" else "+"
 
@@ -66,6 +87,7 @@ def process_cell(
     source: Path,
     output: Path,
     design: dict[str, dict],
+    activity: dict[str, dict],
     hg38: Fasta,
 ) -> pd.DataFrame:
     rows = []
@@ -75,7 +97,9 @@ def process_cell(
     with h5py.File(source) as src, h5py.File(temporary, "w") as dst:
         cell_line = source.stem.removeprefix("lentiMPRA_")
         for split, folds in FOLDS.items():
-            onehot = np.vstack([src[f"{fold}_x"][:] for fold in folds]).astype(np.float32)
+            onehot = np.vstack(
+                [src[f"{fold}_x"][:] for fold in folds]
+            ).astype(np.float32)
             labels = np.concatenate([src[f"{fold}_y"][:] for fold in folds])[:, None]
             sequences = onehot_to_sequences(onehot)
             h5_split = "valid" if split == "val" else split
@@ -93,7 +117,9 @@ def process_cell(
                 fold_sequences = sequences[offset : offset + count]
                 fold_labels = src[f"{fold}_y"][:]
                 fold_average = src[f"{fold}_y_avg"][:]
-                reverse_sequences = [reverse_complement(seq) for seq in fold_sequences]
+                reverse_sequences = [
+                    reverse_complement(seq) for seq in fold_sequences
+                ]
                 canonical_sequences = [
                     min(seq, reverse) for seq, reverse in zip(
                         fold_sequences, reverse_sequences
@@ -107,9 +133,26 @@ def process_cell(
                     sequence if sequence in design else reverse
                     for sequence, reverse in zip(fold_sequences, reverse_sequences)
                 ]
-                if not all(design.get(sequence) is not None for sequence in table_sequences):
+                if not all(
+                    design.get(sequence) is not None
+                    for sequence in table_sequences
+                ):
                     raise AssertionError(f"{cell_line} sequences missing from Table S3")
                 metadata = [design[sequence] for sequence in table_sequences]
+                activity_names = [
+                    row["name"].removesuffix("_Reversed:")
+                    for row in metadata
+                ]
+                if not all(
+                    name in activity and activity[name]["fold"] == fold
+                    for name in activity_names
+                ):
+                    raise AssertionError(
+                        f"{cell_line} fold {fold}: sequences missing from Table S6"
+                    )
+                raw_activity = [
+                    activity[name]["activity"] for name in activity_names
+                ]
                 table_reversed = [
                     sequence != table_sequence
                     for sequence, table_sequence in zip(
@@ -117,7 +160,11 @@ def process_cell(
                     )
                 ]
                 strands = [
-                    flipped_strand(row["str.hg38"]) if reversed_ else row["str.hg38"]
+                    (
+                        flipped_strand(row["str.hg38"])
+                        if reversed_
+                        else row["str.hg38"]
+                    )
                     for row, reversed_ in zip(metadata, table_reversed)
                 ]
                 genomic_sequences = [
@@ -179,7 +226,12 @@ def process_cell(
                                 else "reverse"
                                 for sequence in fold_sequences
                             ],
-                            "aux_target_activity_average": fold_average,
+                            "aux_target_tang_normalized_activity_average": (
+                                fold_average
+                            ),
+                            "aux_target_table_s6_observed_log2_rna_dna": (
+                                raw_activity
+                            ),
                             "element_name": [row["name"] for row in metadata],
                             "element_category": [row["category"] for row in metadata],
                             "chrom": [row["chr.hg38"] for row in metadata],
@@ -223,6 +275,13 @@ def main() -> None:
         default=task_root / "raw_data" / "Table S3 - large-scale lib design.xlsx",
     )
     parser.add_argument(
+        "--activity-table",
+        type=Path,
+        default=task_root
+        / "raw_data"
+        / "Table S6 - folds and performance.xlsx",
+    )
+    parser.add_argument(
         "--genome",
         type=Path,
         default=task_root.parent / "reference_data" / "hg38.fa",
@@ -231,6 +290,11 @@ def main() -> None:
     args = parser.parse_args()
 
     workbook = load_workbook(args.design_table, read_only=True, data_only=True)
+    activity_workbook = load_workbook(
+        args.activity_table,
+        read_only=True,
+        data_only=True,
+    )
     hg38 = Fasta(str(args.genome), as_raw=True, sequence_always_upper=True)
     frames = []
     for cell_line in ("HepG2", "K562"):
@@ -240,6 +304,7 @@ def main() -> None:
                 source,
                 args.output_dir / f"{cell_line}_data.h5",
                 design_metadata(workbook, cell_line),
+                activity_metadata(activity_workbook, cell_line),
                 hg38,
             )
         )

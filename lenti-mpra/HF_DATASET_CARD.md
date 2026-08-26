@@ -84,9 +84,15 @@ unchanged for benchmark reproduction.
 activity. Models in the released code use mean-squared error and report
 Pearson correlation separately for HepG2 and K562.
 
-`aux_target_activity_average` is the source `y_avg` value averaged across the
-two assayed element orientations. It is target-derived metadata and must not
-be used as an input feature.
+`aux_target_tang_normalized_activity_average` is Tang's source HDF5 `y_avg`
+value averaged across the two assayed element orientations.
+`aux_target_table_s6_observed_log2_rna_dna` is the exact Supplementary Table
+S6 `Observed log2(RNA/DNA)` value joined by fold and element name. Both are
+target-derived metadata and must not be used as input features.
+
+The join covers every reporter row. Tang `y_avg` is an affine normalization of
+the Table S6 value: slope/intercept 0.7291221908/-0.2190302783 for HepG2 and
+0.4847236142/-0.0979363992 for K562, with maximum residual below `2e-7`.
 
 Each canonical regulatory element contributes four rows:
 
@@ -118,7 +124,8 @@ Use:
 | `reverse_complement` | Whether the full reporter is the non-canonical member of its reverse-complement pair. |
 | `core_reverse_complement` | Whether the 200 nt element is in the non-canonical orientation. |
 | `adapter_orientation` | `forward` or `reverse` adapter orientation. |
-| `aux_target_activity_average` | Orientation-averaged source activity; target metadata, not a feature. |
+| `aux_target_tang_normalized_activity_average` | Tang-normalized orientation-averaged HDF5 `y_avg`; target metadata, not a feature. |
+| `aux_target_table_s6_observed_log2_rna_dna` | Exact Table S6 observed log2(RNA/DNA) activity; target metadata, not a feature. |
 | `element_name` | Supplementary Table S3 element name. |
 | `element_category` | `potential enhancer` or `promoter`. |
 | `chrom`, `start`, `end`, `strand` | Author-supplied zero-based, half-open hg38 element coordinates and reporter-core orientation. |

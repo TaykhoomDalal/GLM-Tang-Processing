@@ -20,6 +20,7 @@ OUTPUT_ALLOWLIST = (
     "cagi-variant-effect/data-512-all.parquet",
     "cagi-variant-effect/data-5994-all.parquet",
     "cagi-variant-effect/data-998-all.parquet",
+    "cagi-variant-effect/data-assay.parquet",
     "cagi-variant-effect/data.parquet",
     "alternative-splicing/data.parquet",
     "insert-seq/data.parquet",

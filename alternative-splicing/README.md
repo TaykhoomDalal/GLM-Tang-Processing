@@ -1,13 +1,18 @@
 # Task 4: tissue-specific alternative splicing
 
 The task predicts PSI deviations across 56 ordered tissues from two
-non-contiguous transcript-oriented inputs:
+transcript-oriented inputs:
 
 - `acceptor_sequence`: 300 nt intronic + 100 nt exonic
 - `donor_sequence`: 100 nt exonic + 300 nt intronic
 
 `sequence` is the serialized acceptor+donor concatenation; consumers should
 prefer the two explicit sequence columns.
+
+The two 400-nt genomic windows are not uniformly non-contiguous. Of 50,956
+rows, 42,374 overlap, 103 are contiguous, and 8,479 have a gap.
+`arm_relationship` and `arm_overlap_or_gap_length` record the row-specific
+layout without changing either model arm.
 
 ## Source splits
 
@@ -25,10 +30,24 @@ all emitted sequence arms re-extract exactly from their recorded coordinates.
 
 ## Target
 
-`label` is a fixed-size 56-value vector of:
+`label` is the evaluator-compatible fixed-size 56-value vector:
 
 ```text
-logit(tissue PSI) - target_mean_logit
+logit(tissue PSI) - mean(logit(observed tissue PSI))
+```
+
+`target_mean_logit` is that per-exon mean of observed tissue logits. Tang's
+preprocessing notebook instead trained on
+`logit(tissue PSI) - logit(mean tissue PSI)`; those values remain available as
+`aux_target_tang_delta_logit`, and the Tang-compatible `delta_logit.h5`
+intermediate remains exact. The Tang archive itself contains the PSI CSVs, not
+a target HDF5.
+
+For observed tissues, Tang's scalar `logit(mean PSI)` baseline can be recovered
+without another duplicate column:
+
+```text
+label + target_mean_logit - aux_target_tang_delta_logit
 ```
 
 `label_mask` is mandatory for missing tissues. Apply the mask before reducing
@@ -36,6 +55,8 @@ the training loss; masked values are missing, not zero. For released-code
 evaluation, compute Spearman correlation separately for each tissue using test
 rows where both `evaluation_included` and that tissue's `label_mask` entry are
 true. The paper figure says Pearson, so reports must name the chosen protocol.
+Against the pinned MTSplice predictions, the 56 per-tissue Spearman
+correlations have mean 0.25733 and median 0.26145 on 1,621 eligible test exons.
 
 The complete zero-based tissue order is:
 

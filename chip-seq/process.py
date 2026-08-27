@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import sys
 import zipfile
+from bisect import bisect_left
 from collections import defaultdict
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from scripts.common import (
     chip_peak_sources,
     copy_exact,
     edit_distance,
+    grouped_stratified_splits,
+    interval_component_ids,
     load_manifest,
     onehot_to_sequences,
 )
@@ -91,6 +94,39 @@ def peak_candidates(
     }
 
 
+def merged_peak_intervals(path: Path) -> dict[str, list[tuple[int, int]]]:
+    intervals = defaultdict(list)
+    with gzip.open(path, "rt") as peaks:
+        for line in peaks:
+            fields = line.split("\t")
+            intervals[fields[0]].append((int(fields[1]), int(fields[2])))
+    merged = {}
+    for chrom, values in intervals.items():
+        values.sort()
+        chrom_merged = []
+        for start, end in values:
+            if chrom_merged and start <= chrom_merged[-1][1]:
+                chrom_merged[-1] = (
+                    chrom_merged[-1][0],
+                    max(chrom_merged[-1][1], end),
+                )
+            else:
+                chrom_merged.append((start, end))
+        merged[chrom] = chrom_merged
+    return merged
+
+
+def overlaps_peak(
+    intervals: dict[str, list[tuple[int, int]]],
+    chrom: str,
+    start: int,
+    end: int,
+) -> bool:
+    chrom_intervals = intervals.get(chrom, [])
+    index = bisect_left(chrom_intervals, (end,))
+    return index > 0 and chrom_intervals[index - 1][1] > start
+
+
 def main() -> None:
     task_root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser()
@@ -129,10 +165,17 @@ def main() -> None:
         / "hg19ToHg38.over.chain",
     )
     parser.add_argument("--parquet", type=Path, default=task_root / "data.parquet")
+    parser.add_argument(
+        "--evaluation-parquet",
+        type=Path,
+        default=task_root / "data-evaluation.parquet",
+    )
     args = parser.parse_args()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    peak_sources = chip_peak_sources(load_manifest(args.manifest))
+    manifest = load_manifest(args.manifest)
+    task_contract = manifest["contracts"]["tasks"]["chip-seq"]
+    peak_sources = chip_peak_sources(manifest)
     hg19 = Fasta(str(args.hg19), as_raw=True, sequence_always_upper=True)
     hg38 = Fasta(str(args.hg38), as_raw=True, sequence_always_upper=True)
     negative_record = peak_sources["negative_file"]
@@ -219,6 +262,12 @@ def main() -> None:
                             peak_start,
                             peak_end,
                         ) = candidates[0]
+                        coordinate_count = len(
+                            {
+                                (candidate[0], candidate[1], candidate[2], candidate[3])
+                                for candidate in candidates
+                            }
+                        )
                         if extract_sequence(hg19, chrom, start, end, strand) != sequence:
                             raise AssertionError("source BED coordinate mismatch")
                         example_id = f"{factor}:{split}:{source_index}"
@@ -239,8 +288,15 @@ def main() -> None:
                                 "source_start": np.int64(start),
                                 "source_end": np.int64(end),
                                 "source_strand": strand,
-                                "source_candidate_count": np.int32(len(candidates)),
-                                "source_coordinates_unique": len(candidates) == 1,
+                                "source_coordinate_count": np.int32(
+                                    coordinate_count
+                                ),
+                                "source_bed_record_count": np.int32(
+                                    len(candidates)
+                                ),
+                                "source_coordinates_unique": (
+                                    coordinate_count == 1
+                                ),
                                 "source_peak_accession": accession,
                                 "source_peak_line": np.int64(line_number),
                                 "source_peak_start": np.int64(peak_start),
@@ -364,15 +420,70 @@ def main() -> None:
         validate="many_to_one",
         sort=False,
     )
-    group_splits = data.groupby("sequence_group_id")["split"].transform("nunique")
-    data["split_leakage"] = group_splits.gt(1)
+    positive_intervals = {
+        factor: merged_peak_intervals(
+            args.encode_dir / f"{record['accession']}.bed.gz"
+        )
+        for factor, record in peak_sources["positive_files"].items()
+    }
+    data["negative_overlaps_positive_peak"] = [
+        (
+            row.label == 0
+            and overlaps_peak(
+                positive_intervals[row.factor],
+                row.source_chrom,
+                int(row.source_start),
+                int(row.source_end),
+            )
+        )
+        for row in data.itertuples(index=False)
+    ]
+    data["interval_component_id"] = interval_component_ids(
+        data,
+        "factor",
+        "source_chrom",
+        "source_start",
+        "source_end",
+    )
+    data["archive_sequence_split_leakage"] = (
+        data.groupby("sequence_group_id")["split"].transform("nunique").gt(1)
+    )
+    data["archive_interval_component_split_leakage"] = (
+        data.groupby("interval_component_id")["split"]
+        .transform("nunique")
+        .gt(1)
+    )
     ordered = ["split", "sequence", "label", "example_id"]
     data = data[ordered + [column for column in data if column not in ordered]]
     args.parquet.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.parquet.with_suffix(args.parquet.suffix + ".tmp")
     data.to_parquet(temporary, index=False, compression="zstd")
     temporary.replace(args.parquet)
-    print(f"wrote {len(data):,} rows to {args.parquet}")
+
+    corrected = data[
+        ~data["negative_overlaps_positive_peak"]
+    ].reset_index(drop=True)
+    corrected.insert(1, "archive_split", corrected["split"])
+    evaluation_contract = task_contract["evaluation_view"]
+    corrected["split"] = grouped_stratified_splits(
+        corrected,
+        "interval_component_id",
+        ["factor", "label"],
+        evaluation_contract["split_fractions"],
+        evaluation_contract["seed"],
+    )
+    if (
+        corrected.groupby("interval_component_id")["split"].nunique().max()
+        != 1
+    ):
+        raise AssertionError("ChIP corrected split leaks interval components")
+    corrected_tmp = args.evaluation_parquet.with_suffix(".parquet.tmp")
+    corrected.to_parquet(corrected_tmp, index=False, compression="zstd")
+    corrected_tmp.replace(args.evaluation_parquet)
+    print(
+        f"wrote {len(data):,} archive rows and {len(corrected):,} "
+        "corrected evaluation rows"
+    )
 
 
 if __name__ == "__main__":

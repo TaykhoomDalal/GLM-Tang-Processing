@@ -95,14 +95,20 @@ label[tissue] = logit(PSI[tissue]) - target_mean_logit
 vector and is mandatory: 18,791 rows contain at least one missing tissue,
 totaling 321,222 masked target values.
 
-Mask before reducing any training loss; a missing target must never be treated
-as zero:
+Tang's released masked loss zeros missing entries and then averages across the
+entire batch-by-56 tensor:
 
 ```python
-target = np.asarray(batch["label"])
+tang_target = np.asarray(batch["aux_target_tang_delta_logit"])
 observed = np.asarray(batch["label_mask"], dtype=bool)
-loss = elementwise_loss(prediction[observed], target[observed]).mean()
+per_entry_loss = tang_elementwise_loss(prediction, tang_target, batch)
+loss = np.where(observed, per_entry_loss, 0).mean()
 ```
+
+This preserves Tang's missingness-dependent loss scale. Dividing
+`per_entry_loss[observed].sum()` by `observed.sum()` is a valid
+observed-only-normalized alternative, but it is not the Tang-compatible
+reduction and should be reported as a different training protocol.
 
 Absolute PSI logits can be reconstructed as:
 

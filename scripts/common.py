@@ -15,6 +15,7 @@ BASES = np.array([b"A", b"C", b"G", b"T"], dtype="S1")
 OUTPUT_ALLOWLIST = (
     "lenti-mpra/data.parquet",
     "chip-seq/data.parquet",
+    "chip-seq/data-evaluation.parquet",
     "cagi-variant-effect/data-230-all.parquet",
     "cagi-variant-effect/data-4096-all.parquet",
     "cagi-variant-effect/data-512-all.parquet",
@@ -24,7 +25,9 @@ OUTPUT_ALLOWLIST = (
     "cagi-variant-effect/data.parquet",
     "alternative-splicing/data.parquet",
     "insert-seq/data.parquet",
+    "insert-seq/data-evaluation.parquet",
     "eclip-seq/data.parquet",
+    "eclip-seq/data-evaluation.parquet",
     "lenti-mpra/processed_data/HepG2_data.h5",
     "lenti-mpra/processed_data/K562_data.h5",
     "chip-seq/processed_data/ATF2_200.h5",
@@ -177,6 +180,205 @@ def copy_exact(source: Path, target: Path) -> None:
     temporary.replace(target)
     if sha256(source) != sha256(target):
         raise RuntimeError(f"copy mismatch: {source} != {target}")
+
+
+def interval_component_ids(
+    data: pd.DataFrame,
+    entity_column: str,
+    chrom_column: str,
+    start_column: str,
+    end_column: str,
+) -> pd.Series:
+    component_ids = pd.Series(index=data.index, dtype="string")
+    for entity, entity_rows in data.groupby(entity_column, sort=False):
+        for chrom, chrom_rows in entity_rows.groupby(chrom_column, sort=False):
+            intervals = (
+                chrom_rows[[start_column, end_column]]
+                .drop_duplicates()
+                .sort_values([start_column, end_column])
+            )
+            components = []
+            members = []
+            component_start = component_end = None
+            for row in intervals.itertuples(index=False):
+                start, end = int(row[0]), int(row[1])
+                if component_end is None or start >= component_end:
+                    if members:
+                        components.append(
+                            (component_start, component_end, members)
+                        )
+                    component_start, component_end = start, end
+                    members = [(start, end)]
+                else:
+                    component_end = max(component_end, end)
+                    members.append((start, end))
+            if members:
+                components.append((component_start, component_end, members))
+            lookup = {
+                interval: f"{entity}:{chrom}:{start}-{end}"
+                for start, end, component in components
+                for interval in component
+            }
+            component_ids.loc[chrom_rows.index] = [
+                lookup[(int(start), int(end))]
+                for start, end in zip(
+                    chrom_rows[start_column],
+                    chrom_rows[end_column],
+                )
+            ]
+    if component_ids.isna().any():
+        raise AssertionError("interval component assignment is incomplete")
+    return component_ids
+
+
+def grouped_stratified_splits(
+    data: pd.DataFrame,
+    group_column: str,
+    strata_columns: list[str],
+    fractions: dict[str, float],
+    seed: int,
+) -> pd.Series:
+    if (
+        not fractions
+        or any(value <= 0 for value in fractions.values())
+        or not np.isclose(sum(fractions.values()), 1)
+    ):
+        raise ValueError("split fractions must be positive and sum to one")
+    strata = (
+        data[strata_columns]
+        .astype("string")
+        .fillna("<NA>")
+        .agg("\x1f".join, axis=1)
+    )
+    counts = (
+        pd.DataFrame({"group": data[group_column].astype(str), "stratum": strata})
+        .value_counts(sort=False)
+        .unstack(fill_value=0)
+    )
+    group_names = counts.index.to_numpy()
+    count_matrix = counts.to_numpy(float)
+    split_names = list(fractions)
+    fraction_values = np.asarray([fractions[name] for name in split_names])
+    stratum_totals = count_matrix.sum(axis=0)
+    targets = np.asarray(
+        [stratum_totals * fraction for fraction in fraction_values]
+    )
+    assigned = np.zeros_like(targets)
+    group_sizes = count_matrix.sum(axis=1)
+    rarity = np.min(
+        np.where(count_matrix > 0, stratum_totals, np.inf),
+        axis=1,
+    )
+    order = sorted(
+        range(len(group_names)),
+        key=lambda group_index: (
+            rarity[group_index],
+            -int(group_sizes[group_index]),
+            hashlib.sha1(
+                f"{seed}:{group_names[group_index]}".encode()
+            ).hexdigest(),
+        ),
+    )
+    assignments = np.full(len(group_names), -1, dtype=np.int8)
+    denominators = targets + 1
+    for group_index in order:
+        group_counts = count_matrix[group_index]
+        costs = []
+        for split_index in range(len(split_names)):
+            before = assigned[split_index] - targets[split_index]
+            after = before + group_counts
+            costs.append(
+                float(
+                    np.sum(
+                        (after * after - before * before)
+                        / denominators[split_index]
+                    )
+                )
+            )
+        selected = min(
+            range(len(split_names)),
+            key=lambda index: (costs[index], index),
+        )
+        assigned[selected] += group_counts
+        assignments[group_index] = selected
+    stratum_groups = [
+        np.flatnonzero(count_matrix[:, index] > 0)
+        for index in range(count_matrix.shape[1])
+    ]
+    for stratum_index in np.argsort(stratum_totals):
+        groups = stratum_groups[stratum_index]
+        if len(groups) < len(split_names):
+            continue
+        present = set(assignments[groups])
+        for missing_index in [
+            index
+            for index in range(len(split_names))
+            if index not in present
+        ]:
+            candidates = []
+            for group_index in groups:
+                current_index = int(assignments[group_index])
+                if current_index == missing_index:
+                    continue
+                group_counts = count_matrix[group_index]
+                safe = True
+                for affected_index, value in enumerate(group_counts):
+                    if not value:
+                        continue
+                    affected_groups = stratum_groups[affected_index]
+                    if (
+                        len(affected_groups) >= len(split_names)
+                        and np.sum(
+                            assignments[affected_groups] == current_index
+                        )
+                        <= 1
+                    ):
+                        safe = False
+                        break
+                if not safe:
+                    continue
+                before_current = assigned[current_index] - targets[current_index]
+                before_missing = assigned[missing_index] - targets[missing_index]
+                after_current = before_current - group_counts
+                after_missing = before_missing + group_counts
+                cost = float(
+                    np.sum(
+                        (
+                            after_current * after_current
+                            - before_current * before_current
+                        )
+                        / denominators[current_index]
+                    )
+                    + np.sum(
+                        (
+                            after_missing * after_missing
+                            - before_missing * before_missing
+                        )
+                        / denominators[missing_index]
+                    )
+                )
+                candidates.append(
+                    (cost, str(group_names[group_index]), group_index)
+                )
+            if not candidates:
+                raise AssertionError(
+                    f"cannot represent feasible stratum {counts.columns[stratum_index]}"
+                )
+            _, _, selected_group = min(candidates)
+            old_index = int(assignments[selected_group])
+            selected_counts = count_matrix[selected_group]
+            assigned[old_index] -= selected_counts
+            assigned[missing_index] += selected_counts
+            assignments[selected_group] = missing_index
+            present.add(missing_index)
+    assignment_map = {
+        str(group): split_names[int(assignments[index])]
+        for index, group in enumerate(group_names)
+    }
+    result = data[group_column].astype(str).map(assignment_map).astype("string")
+    if result.isna().any():
+        raise AssertionError("grouped split assignment is incomplete")
+    return result
 
 
 def write_parquet(data: pd.DataFrame, path: Path) -> None:

@@ -12,13 +12,25 @@ Every one of the 187,308 positive and 187,308 negative rows matches at least
 one exact source-BED candidate.
 
 The selected source locus is recorded with its accession, BED line, original
-peak interval, candidate count, and uniqueness. All candidates are retained in
+peak interval, coordinate count, BED-record count, and uniqueness. All
+candidates are retained in
 `processed_data/coordinate_recovery/source_candidates.parquet`.
-There are 565 rows with multiple published source-BED candidates.
+There are 565 rows with multiple published source-BED records, but those
+records collapse to one coordinate tuple in every case; coordinate uniqueness
+is therefore true for all rows.
 
 The historical peak-overlap, negative-downsampling, and split seeds were not
-released. Membership and partitioning therefore remain archive-exact rather
-than reconstructed from an invented seed.
+released. `data.parquet` is therefore the explicit archive view with membership
+and partitions unchanged.
+
+`data-evaluation.parquet` is the corrected view. It excludes 752 negative rows
+whose 200-nt interval overlaps any pinned factor-specific positive peak by at
+least one base, without relabeling them. Same-factor source intervals are
+grouped into connected components under at least 1 bp overlap and assigned
+wholly to one deterministic 70/10/20 split, stratified by factor and label.
+The result has 373,864 rows and zero cross-split interval overlap.
+The threshold is one base because any shared genomic base duplicates input
+sequence content across partitions; transitive overlaps stay in one component.
 
 ## hg38 annotation
 
@@ -30,7 +42,8 @@ hg19 source center is lifted at strict `minMatch=0.95`; the resulting
 - 30 rows remain unresolved and have null hg38 fields.
 - 1,374 mapped benchmark sequences differ from the hg38 derivative, totaling
   3,743 edit operations with a maximum row distance of 50.
-- `split_leakage` marks 272 rows in duplicate sequence groups spanning splits.
+- Archive exact-sequence grouping marks 272 rows, while interval-connected
+  components mark 3,384 rows in 1,651 components spanning archive splits.
 
 No relaxed or genome-wide fallback is used to replace benchmark inputs.
 

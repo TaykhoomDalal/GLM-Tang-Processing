@@ -12,13 +12,24 @@ table after exact float32 conversion:
 2. `runonRNA_average`
 3. `sortseq_average`
 
-`label` is `log1p(totalRNA_average)`, matching the released training and
-evaluation code. Raw total RNA and the two auxiliary targets are explicitly
-namespaced and excluded from features by `../manifest.json`.
+`label` is bit-exact float32
+`np.log(totalRNA_average + np.float32(1))`, matching the released evaluator.
+The previous `log1p` expression differed for 4,302 rows (maximum absolute
+difference `2.38e-7`) and is not retained as a duplicate target. Raw total RNA
+and the two auxiliary targets remain explicitly namespaced and excluded from
+features by `../manifest.json`.
 
 The public source contains 16,461 rows, while the archive retains 11,417.
-The source-row selection and 80/10/10 split seed were not released, so row
-membership and split are archive-exact rather than independently regenerated.
+The archive split is exactly recovered from Supplementary Table 2: within each
+full source `class`, the first `ceil(n/10)` rows are test, the next
+`ceil(n/10)` validation, and the remainder train; `160-333` windows are then
+forced to train. This explains their complete train-only confounding (1,721
+retained rows). `data.parquet` preserves this archive identity.
+
+`data-evaluation.parquet` instead assigns complete `locus_group_id` groups to a
+deterministic class/window-stratified 70/10/20 split: 7,989 train, 1,144
+validation, and 2,284 test rows. No locus group crosses splits, and every
+class/window stratum with at least three groups is represented in all three.
 
 Supplementary Table 2 supplies row-level category/class/window/barcode/name
 provenance. It provides zero-based, half-open GRCm38/mm10 coordinates for
@@ -30,8 +41,7 @@ corrected interval. No hg38 coordinates are added.
 
 `locus_group_id` uses the source `name`, with the unique sequence ID only as a
 fallback for the 12 unnamed rows. The archived split separates 424 such groups
-across partitions, affecting 848 rows. Strict evaluation should group or
-exclude these rows rather than treating every insert as independent.
+across partitions, affecting 848 rows; the corrected view removes that leakage.
 
 ## Sources and license
 

@@ -154,6 +154,32 @@ class HuggingFaceReleaseTests(unittest.TestCase):
         self.assertEqual((output / "winner").read_text(), "winner")
         self.assertTrue((staging / "candidate").is_file())
 
+    def test_expected_files_supports_archive_and_corrected_configs(self) -> None:
+        manifest = {
+            "contracts": {
+                "tasks": {
+                    "example": {
+                        "release_configs": {
+                            "archive": {"path": "data.parquet"},
+                            "corrected": {"path": "data-evaluation.parquet"},
+                        }
+                    }
+                }
+            }
+        }
+        self.assertEqual(
+            build_hf_release.expected_files("example", manifest, {}),
+            {
+                "README.md",
+                "archive/train.parquet",
+                "archive/validation.parquet",
+                "archive/test.parquet",
+                "corrected/train.parquet",
+                "corrected/validation.parquet",
+                "corrected/test.parquet",
+            },
+        )
+
     def test_card_policy_accepts_only_stable_main_links(self) -> None:
         task = "example"
         card = "\n".join([

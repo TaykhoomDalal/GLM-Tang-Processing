@@ -11,7 +11,14 @@ import pandas as pd
 from pyfaidx import Fasta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.common import assert_h5_equal, copy_exact, onehot_to_sequences
+from scripts.common import (
+    assert_h5_equal,
+    copy_exact,
+    grouped_stratified_splits,
+    interval_component_ids,
+    load_manifest,
+    onehot_to_sequences,
+)
 from scripts.coordinate_mapping import exact_coordinates, extract_sequence
 
 
@@ -29,7 +36,13 @@ def main() -> None:
         default=task_root.parent / "reference_data" / "hg38.fa",
     )
     parser.add_argument("--parquet", type=Path, default=task_root / "data.parquet")
+    parser.add_argument(
+        "--evaluation-parquet",
+        type=Path,
+        default=task_root / "data-evaluation.parquet",
+    )
     args = parser.parse_args()
+    contract = load_manifest()["contracts"]["tasks"]["eclip-seq"]
 
     frames = []
     for source in sorted(args.input_dir.glob("*_K562_200.h5")):
@@ -44,10 +57,24 @@ def main() -> None:
                 if features.shape[1:] != (9, 200):
                     raise AssertionError(f"unexpected eCLIP shape in {source.name}")
                 onehot = features[:, :4, :].transpose(0, 2, 1)
+                structure = features[:, 4:9, :]
                 if not np.all((onehot == 0) | (onehot == 1)):
                     raise AssertionError(f"non-binary DNA channels in {source.name}")
                 if not np.all(onehot.sum(axis=-1) == 1):
                     raise AssertionError(f"invalid DNA channels in {source.name}")
+                if (
+                    structure.min() < -1.1e-4
+                    or structure.max() > 1.0001
+                    or np.max(
+                        np.abs(
+                            structure.astype(np.float64).sum(axis=1) - 1
+                        )
+                    )
+                    > contract["structure_channels"]["maximum_sum_error"]
+                ):
+                    raise AssertionError(
+                        f"invalid structure probabilities in {source.name}"
+                    )
                 if not np.all((labels == 0) | (labels == 1)):
                     raise AssertionError(f"non-binary labels in {source.name}")
                 sequences = onehot_to_sequences(onehot)
@@ -99,8 +126,20 @@ def main() -> None:
             data["rbp"], data["chrom"], data["start"], data["end"]
         )
     ]
-    data["split_leakage"] = (
+    data["archive_exact_locus_split_leakage"] = (
         data.groupby("locus_group_id")["split"].transform("nunique").gt(1)
+    )
+    data["interval_component_id"] = interval_component_ids(
+        data,
+        "rbp",
+        "chrom",
+        "start",
+        "end",
+    )
+    data["archive_interval_component_split_leakage"] = (
+        data.groupby("interval_component_id")["split"]
+        .transform("nunique")
+        .gt(1)
     )
     ordered = ["split", "sequence", "label", "example_id"]
     data = data[ordered + [column for column in data if column not in ordered]]
@@ -109,7 +148,28 @@ def main() -> None:
     temporary.replace(args.parquet)
     if len(data) != len(pd.read_parquet(args.parquet)):
         raise AssertionError("parquet row count mismatch")
-    print(f"wrote {len(data):,} rows to {args.parquet}")
+
+    corrected = data.copy()
+    corrected.insert(1, "archive_split", corrected["split"])
+    evaluation_contract = contract["evaluation_view"]
+    corrected["split"] = grouped_stratified_splits(
+        corrected,
+        "interval_component_id",
+        ["rbp", "label"],
+        evaluation_contract["split_fractions"],
+        evaluation_contract["seed"],
+    )
+    if (
+        corrected.groupby("interval_component_id")["split"].nunique().max()
+        != 1
+    ):
+        raise AssertionError("eCLIP corrected split leaks interval components")
+    corrected_tmp = args.evaluation_parquet.with_suffix(".parquet.tmp")
+    corrected.to_parquet(corrected_tmp, index=False, compression="zstd")
+    corrected_tmp.replace(args.evaluation_parquet)
+    print(
+        f"wrote {len(data):,} archive and corrected evaluation rows"
+    )
 
 
 if __name__ == "__main__":

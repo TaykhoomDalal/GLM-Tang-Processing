@@ -136,11 +136,18 @@ def release_definitions(
 
 def release_source_records(manifest: dict) -> dict[str, dict]:
     tasks, cagi_configs = release_definitions(manifest)
-    relative_paths = {
-        f"{task}/data.parquet"
-        for task in tasks
-        if task != "cagi-variant-effect"
-    }
+    relative_paths = set()
+    contracts = manifest["contracts"]["tasks"]
+    for task in tasks:
+        if task == "cagi-variant-effect":
+            continue
+        configs = contracts[task].get("release_configs")
+        if configs is None:
+            relative_paths.add(f"{task}/data.parquet")
+        else:
+            relative_paths.update(
+                f"{task}/{config['path']}" for config in configs.values()
+            )
     relative_paths.update(
         f"cagi-variant-effect/{config['path']}"
         for config in cagi_configs.values()
@@ -232,12 +239,11 @@ def write_card(data: bytes, target: Path, task: str, source: str) -> None:
 
 
 def split_release(
-    task: str,
+    relative: str,
     target: Path,
     snapshot: Path,
     record: dict,
 ) -> None:
-    relative = f"{task}/data.parquet"
     source = snapshot / relative
     verify_source(source, record, relative)
     table = pq.read_table(source)
@@ -273,12 +279,26 @@ def cagi_release(
         )
 
 
-def expected_files(task: str, cagi_configs: dict[str, dict]) -> set[str]:
-    payload = (
-        {f"{name}.parquet" for name in cagi_configs}
-        if task == "cagi-variant-effect"
-        else SPLIT_FILES
-    )
+def expected_files(
+    task: str,
+    manifest: dict,
+    cagi_configs: dict[str, dict],
+) -> set[str]:
+    if task == "cagi-variant-effect":
+        payload = {f"{name}.parquet" for name in cagi_configs}
+    else:
+        configs = manifest["contracts"]["tasks"][task].get(
+            "release_configs"
+        )
+        payload = (
+            SPLIT_FILES
+            if configs is None
+            else {
+                f"{config_name}/{filename}"
+                for config_name in configs
+                for filename in SPLIT_FILES
+            }
+        )
     return payload | {"README.md"}
 
 
@@ -286,25 +306,34 @@ def validate_staging(
     staging: Path,
     tasks: dict[str, str],
     cagi_configs: dict[str, dict],
+    manifest: dict,
 ) -> None:
     if {path.name for path in staging.iterdir()} != set(tasks.values()):
         raise AssertionError("Hugging Face staging directories differ from allowlist")
     for task, directory in tasks.items():
         target = staging / directory
-        actual = {path.name for path in target.iterdir()}
-        expected = expected_files(task, cagi_configs)
+        actual = {
+            path.relative_to(target).as_posix()
+            for path in target.rglob("*")
+            if path.is_file() or path.is_symlink()
+        }
+        expected = expected_files(task, manifest, cagi_configs)
         if actual != expected:
             raise AssertionError(
                 f"{directory}: expected {sorted(expected)}, got {sorted(actual)}"
             )
-        if any(not path.is_file() or path.is_symlink() for path in target.iterdir()):
+        if any(
+            not path.is_file() or path.is_symlink()
+            for path in target.rglob("*")
+            if not path.is_dir()
+        ):
             raise AssertionError(f"{directory}: payload must contain regular files only")
         validate_card(
             (target / "README.md").read_bytes(),
             task,
             f"{directory}/README.md",
         )
-        for path in target.glob("*.parquet"):
+        for path in target.rglob("*.parquet"):
             if pq.ParquetFile(path).metadata.num_rows <= 0:
                 raise AssertionError(f"{path}: empty Parquet payload")
 
@@ -313,7 +342,7 @@ def parquet_hashes(staging: Path, tasks: dict[str, str]) -> dict[str, str]:
     return {
         path.relative_to(staging).as_posix(): hash_regular_file(path)[1]
         for directory in tasks.values()
-        for path in sorted((staging / directory).iterdir())
+        for path in sorted((staging / directory).rglob("*.parquet"))
         if path.suffix == ".parquet"
     }
 
@@ -417,12 +446,13 @@ def publish(
     expected_parquet_hashes: dict[str, str],
     tasks: dict[str, str],
     cagi_configs: dict[str, dict],
+    manifest: dict,
 ) -> None:
     if output.exists() or output.is_symlink():
         raise FileExistsError(
             "output appeared before publication; refusing to replace it"
         )
-    validate_staging(staging, tasks, cagi_configs)
+    validate_staging(staging, tasks, cagi_configs, manifest)
     if parquet_hashes(staging, tasks) != expected_parquet_hashes:
         raise AssertionError("staged Hugging Face Parquet hashes changed")
     atomic_rename_noreplace(staging, output)
@@ -452,15 +482,30 @@ def stage_release(
         if task == "cagi-variant-effect":
             cagi_release(target, snapshot, records, cagi_configs)
         else:
-            relative = f"{task}/data.parquet"
-            split_release(task, target, snapshot, records[relative])
+            configs = manifest["contracts"]["tasks"][task].get(
+                "release_configs"
+            )
+            if configs is None:
+                relative = f"{task}/data.parquet"
+                split_release(relative, target, snapshot, records[relative])
+            else:
+                for config_name, config in configs.items():
+                    config_target = target / config_name
+                    config_target.mkdir()
+                    relative = f"{task}/{config['path']}"
+                    split_release(
+                        relative,
+                        config_target,
+                        snapshot,
+                        records[relative],
+                    )
         write_card(
             cards[task],
             target / "README.md",
             task,
             f"HEAD:{task}/HF_DATASET_CARD.md",
         )
-    validate_staging(staging, tasks, cagi_configs)
+    validate_staging(staging, tasks, cagi_configs, manifest)
     return parquet_hashes(staging, tasks), tasks, cagi_configs
 
 
@@ -510,6 +555,7 @@ def build_release(output: Path) -> None:
             staged_hashes,
             tasks,
             cagi_configs,
+            manifest,
         )
     finally:
         if workspace.exists():

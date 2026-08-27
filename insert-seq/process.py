@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import math
 import sys
 from pathlib import Path
 
@@ -11,7 +12,14 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.common import assert_h5_equal, copy_exact, onehot_to_sequences, write_parquet
+from scripts.common import (
+    assert_h5_equal,
+    copy_exact,
+    grouped_stratified_splits,
+    load_manifest,
+    onehot_to_sequences,
+    write_parquet,
+)
 
 
 SPLITS = {"train": "train", "valid": "val", "test": "test"}
@@ -65,7 +73,13 @@ def main() -> None:
         default=task_root / "raw_data" / "Supplementary_tables.xlsx",
     )
     parser.add_argument("--parquet", type=Path, default=task_root / "data.parquet")
+    parser.add_argument(
+        "--evaluation-parquet",
+        type=Path,
+        default=task_root / "data-evaluation.parquet",
+    )
     args = parser.parse_args()
+    contract = load_manifest()["contracts"]["tasks"]["insert-seq"]
 
     copy_exact(args.input, args.output)
     assert_h5_equal(args.input, args.output)
@@ -134,7 +148,9 @@ def main() -> None:
                     {
                         "split": split,
                         "sequence": sequences,
-                        "label": np.log1p(targets[:, 0]).astype(np.float32),
+                        "label": np.log(
+                            targets[:, 0] + np.float32(1)
+                        ),
                         "example_id": [
                             source_names[index] for index in source_indices
                         ],
@@ -184,8 +200,31 @@ def main() -> None:
             )
 
     data = pd.concat(frames, ignore_index=True)
-    data["split_leakage"] = (
+    data["archive_locus_split_leakage"] = (
         data.groupby("locus_group_id")["split"].transform("nunique").gt(1)
+    )
+    expected_archive_split = pd.Series(
+        "train",
+        index=provenance.index,
+        dtype="string",
+    )
+    for _, source_class in provenance.groupby(
+        "class",
+        dropna=False,
+        sort=False,
+    ):
+        source_indices = source_class.index.to_numpy()
+        holdout = math.ceil(len(source_indices) / 10)
+        expected_archive_split.loc[source_indices[:holdout]] = "test"
+        expected_archive_split.loc[
+            source_indices[holdout : 2 * holdout]
+        ] = "val"
+    expected_archive_split.loc[
+        provenance["window"].eq("160-333")
+    ] = "train"
+    assert np.array_equal(
+        data["split"].to_numpy(),
+        expected_archive_split.iloc[data["source_index"]].to_numpy(),
     )
     coordinate_spans = data.loc[
         data["coordinates_available"],
@@ -201,9 +240,27 @@ def main() -> None:
     ):
         raise AssertionError("INSERT-seq provenance counts differ")
     write_parquet(data, args.parquet)
-    if len(data) != 11_417 or len(pd.read_parquet(args.parquet)) != len(data):
+
+    corrected = data.copy()
+    corrected.insert(1, "archive_split", corrected["split"])
+    evaluation_contract = contract["evaluation_view"]
+    corrected["split"] = grouped_stratified_splits(
+        corrected,
+        "locus_group_id",
+        ["source_class", "source_window"],
+        evaluation_contract["split_fractions"],
+        evaluation_contract["seed"],
+    )
+    if corrected.groupby("locus_group_id")["split"].nunique().max() != 1:
+        raise AssertionError("INSERT corrected split leaks locus groups")
+    write_parquet(corrected, args.evaluation_parquet)
+    if (
+        len(data) != 11_417
+        or len(pd.read_parquet(args.parquet)) != len(data)
+        or len(pd.read_parquet(args.evaluation_parquet)) != len(data)
+    ):
         raise AssertionError("INSERT-seq row count mismatch")
-    print(f"wrote {len(data):,} rows to {args.parquet}")
+    print(f"wrote {len(data):,} archive and corrected evaluation rows")
 
 
 if __name__ == "__main__":

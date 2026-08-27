@@ -60,17 +60,25 @@ Target transforms, metrics, tissue order, masks, selectors, grouping IDs, and
 CAGI configurations are documented in the task READMEs and checked
 automatically by the repository verifier.
 
+ChIP-seq, INSERT-seq, and eCLIP publish explicit `archive` and `corrected`
+configs. Archive views preserve distributed row identity and partitions;
+corrected views use deterministic grouped splits and retain `archive_split`
+for traceability.
+
 ## Outputs
 
 ```text
 lenti-mpra/data.parquet
 chip-seq/data.parquet
+chip-seq/data-evaluation.parquet
 cagi-variant-effect/data.parquet          # official 5,056-row, 230-nt view
 cagi-variant-effect/data-{230,512,998,4096,5994}-all.parquet
 cagi-variant-effect/data-assay.parquet    # 5,061 full GEO assay constructs
 alternative-splicing/data.parquet
 insert-seq/data.parquet
+insert-seq/data-evaluation.parquet
 eclip-seq/data.parquet
+eclip-seq/data-evaluation.parquet
 ```
 
 Downloaded and generated datasets are gitignored. Output hashes, sizes, row
@@ -166,11 +174,11 @@ Arrow/HDF5 schema, then independently checks:
 | Task | Independent checks |
 |---|---|
 | lentiMPRA | Row/fold order, one-hot inputs, labels, Tang `y_avg`, Table S6 activity/affine transforms, HDF5 repacking, Table S3 coordinates, and hg38 comparisons |
-| ChIP-seq | HDF5 order/labels, published peak and DNase BED membership, separate source-window/center-anchor fields, strict center liftover, and hg38 sequences |
+| ChIP-seq | HDF5 order/labels, distinct coordinate versus BED-record multiplicity, negative/positive-peak contamination, interval components, corrected leakage-free split, strict liftover, and hg38 sequences |
 | CAGI | Historical model windows plus full assay-oriented GEO constructs, focal substitutions, insert alignments, TSV targets/confidence, liftover, official subset, and notebook one-hot arrays |
 | Alternative splicing | Tang archive target, evaluator-compatible target and pinned prediction metrics, masks, per-row arm layout, hg38 extraction, one-hot arrays, and Tang HDF5 logits |
-| INSERT-seq | Byte-identical HDF5 copy, sequences/targets, Supplementary Table 2 provenance, mm10 coordinates, synthetic-control status, and split grouping |
-| eCLIP | Byte-identical HDF5 copies, row order, sequences, labels, and selected hg38 coordinate extraction |
+| INSERT-seq | Byte-identical HDF5 copy, bit-exact float32 evaluator labels, recovered archive split rule, Supplementary Table 2 provenance, and grouped class/window-stratified split |
+| eCLIP | Byte-identical HDF5 copies, NeuralBinder structure-channel semantics/sums, row order, interval components, corrected leakage-free split, and selected hg38 extraction |
 
 Terminology used throughout the task READMEs:
 

@@ -12,14 +12,22 @@ tags:
 - hg38
 - parquet
 configs:
-- config_name: default
+- config_name: archive
   data_files:
   - split: train
-    path: train.parquet
+    path: archive/train.parquet
   - split: validation
-    path: validation.parquet
+    path: archive/validation.parquet
   - split: test
-    path: test.parquet
+    path: archive/test.parquet
+- config_name: corrected
+  data_files:
+  - split: train
+    path: corrected/train.parquet
+  - split: validation
+    path: corrected/validation.parquet
+  - split: test
+    path: corrected/test.parquet
 ---
 
 # GLM-Tang Task 6: K562 eCLIP Binding
@@ -36,12 +44,12 @@ context is transcribed RNA.
 ```python
 from datasets import load_dataset
 
-dataset = load_dataset("Taykhoom/eclip-seq-glm-tang")
+dataset = load_dataset("Taykhoom/eclip-seq-glm-tang", "corrected")
 ptbp1_train = dataset["train"].filter(lambda row: row["rbp"] == "PTBP1")
 ptbp1_test = dataset["test"].filter(lambda row: row["rbp"] == "PTBP1")
 ```
 
-## Dataset size
+## Archive dataset size
 
 | Split | Rows |
 |---|---:|
@@ -69,20 +77,24 @@ Tang et al. describe:
 7. downsampling negatives to approximately the positive count;
 8. randomly splitting rows 70/10/20.
 
-The exact historical ENCODE file manifest, mock-input BAMs, negative
-downsampling seed, and split seed were not released. The Tang HDF5 files are
-therefore the archive-exact boundary for membership and splitting.
+The exact historical ENCODE file manifest and mock-input BAMs were not
+released. The Tang HDF5 files are therefore the archive-exact boundary for
+membership. NeuralBinder's generator sets NumPy seed 247 before negative
+downsampling and splitting.
 
 ## Nine-channel source input
 
 Each HDF5 stores `(rows, 9, 200)` features.
 
 - Channels 1–4 are verified strict one-hot A/C/G/T and define `sequence`.
-- Channels 5–9 are continuous but undocumented.
+- Channels 5–9 are RNAplfold-derived probabilities in NeuralBinder order:
+  paired, hairpin loop, internal loop, multiloop, and external loop.
 
-The five unknown channels remain in the byte-identical local HDF5 copies.
-They are deliberately not assigned speculative names or copied into the
-model-ready Parquet.
+The five structure channels sum to one per position within `5.22e-8` in the
+archive (a minimum value of `-1e-4` reflects source subtraction precision).
+They remain in the byte-identical HDF5 copies. Replicating all 1,000 auxiliary
+floats per row in Parquet would materially bloat the model-ready release, so
+their verified semantics are documented without duplicating them.
 
 ## Sequence and target contract
 
@@ -102,7 +114,8 @@ AUPR independently for each RBP.
 
 | Column | Description |
 |---|---|
-| `split` | Released `train`, `val`, or `test` partition. |
+| `split` | Selected config's `train`, `val`, or `test` partition. |
+| `archive_split` | Original partition; present in `corrected` only. |
 | `sequence` | Exact 200 nt archived input decoded from A/C/G/T channels. |
 | `label` | Binary eCLIP-peak label. |
 | `example_id` | Stable unique RBP/split/source-row identifier. |
@@ -119,8 +132,8 @@ AUPR independently for each RBP.
 | `coordinate_resolution` | Exact-match selection method and selected-tier ambiguity. |
 | `sequence_matches_hg38` | Always true for the selected exact locus. |
 | `genome_build` | Always `GRCh38/hg38`. |
-| `locus_group_id` | Strand-independent RBP/locus identifier used for leakage checks. |
-| `split_leakage` | Whether the same RBP locus appears across archived partitions. |
+| `locus_group_id`, `archive_exact_locus_split_leakage` | Exact selected interval and whether it spans archive partitions. |
+| `interval_component_id`, `archive_interval_component_split_leakage` | Per-RBP component joining selected intervals with at least 1 bp overlap, and whether it spans archive partitions. |
 
 ## Coordinate ambiguity
 
@@ -138,11 +151,17 @@ mathematically exhaustive enumeration of every exact occurrence in hg38.
 
 No sequence is modified during coordinate annotation.
 
-## Split leakage
+## Archive and corrected splits
 
-The archived split contains 1,477 same-RBP, strand-independent loci spanning
-multiple partitions, affecting 2,954 rows. `split_leakage` exposes these rows
-without replacing the released benchmark split.
+The archive split has 4,939 interval-connected components spanning partitions,
+affecting 11,597 rows; exact-interval grouping identifies only 2,954 affected
+rows. The `archive` config preserves those partitions.
+
+The `corrected` config assigns each per-RBP interval component wholly to one
+deterministic label-stratified 70/10/20 split. It contains 87,112 train, 12,444
+validation, and 24,891 test rows, with zero selected-interval overlap between
+splits. One base is the threshold because any shared base duplicates sequence
+content; transitive overlaps stay in one component.
 
 ## Processing and verification
 

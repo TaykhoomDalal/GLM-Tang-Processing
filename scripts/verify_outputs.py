@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import math
 import os
 import shutil
 import subprocess
 import sys
+from bisect import bisect_left
 from collections import defaultdict
 from pathlib import Path
 
@@ -25,6 +27,8 @@ from scripts.common import (
     OUTPUT_ALLOWLIST,
     chip_peak_sources,
     edit_distance,
+    grouped_stratified_splits,
+    interval_component_ids,
     load_manifest,
     onehot_to_sequences,
     sha256,
@@ -296,6 +300,38 @@ def validate_manifest_contracts(manifest: dict) -> None:
                 expected,
                 f"{task_name}: leakage flag differs from contract groups",
             )
+
+        release_configs = task.get("release_configs")
+        if release_configs is not None:
+            if (
+                not isinstance(release_configs, dict)
+                or set(release_configs) != {"archive", "corrected"}
+            ):
+                raise AssertionError(
+                    f"{task_path}.release_configs: expected archive/corrected"
+                )
+            card = (ROOT / task_name / "HF_DATASET_CARD.md").read_text()
+            for config_name, config in release_configs.items():
+                config_path = f"{task_path}.release_configs.{config_name}"
+                if not isinstance(config, dict):
+                    raise AssertionError(f"{config_path}: expected object")
+                require_keys(config, {"path"}, config_path)
+                relative = config["path"]
+                if not isinstance(relative, str) or not relative:
+                    raise AssertionError(f"{config_path}.path: expected text")
+                output_path = ROOT / task_name / relative
+                if (
+                    not output_path.is_file()
+                    or output_path.relative_to(ROOT).as_posix() not in outputs
+                ):
+                    raise AssertionError(f"{config_path}: output is not manifested")
+                if (
+                    f"config_name: {config_name}" not in card
+                    or f"path: {config_name}/train.parquet" not in card
+                    or f"path: {config_name}/validation.parquet" not in card
+                    or f"path: {config_name}/test.parquet" not in card
+                ):
+                    raise AssertionError(f"{config_path}: HF card paths differ")
 
         configs = task.get("configs")
         if configs is not None:
@@ -776,6 +812,37 @@ def peak_lines(path: Path) -> list[list[str]]:
         return [line.rstrip().split("\t") for line in handle]
 
 
+def merge_peak_lines(lines: list[list[str]]) -> dict[str, list[tuple[int, int]]]:
+    intervals = defaultdict(list)
+    for fields in lines:
+        intervals[fields[0]].append((int(fields[1]), int(fields[2])))
+    merged = {}
+    for chrom, values in intervals.items():
+        values.sort()
+        chrom_merged = []
+        for start, end in values:
+            if chrom_merged and start <= chrom_merged[-1][1]:
+                chrom_merged[-1] = (
+                    chrom_merged[-1][0],
+                    max(chrom_merged[-1][1], end),
+                )
+            else:
+                chrom_merged.append((start, end))
+        merged[chrom] = chrom_merged
+    return merged
+
+
+def interval_overlaps(
+    intervals: dict[str, list[tuple[int, int]]],
+    chrom: str,
+    start: int,
+    end: int,
+) -> bool:
+    chrom_intervals = intervals.get(chrom, [])
+    index = bisect_left(chrom_intervals, (end,))
+    return index > 0 and chrom_intervals[index - 1][1] > start
+
+
 def chromosome_key(chrom: str) -> tuple[int, int | str]:
     if chrom.startswith("chr"):
         suffix = chrom[3:]
@@ -879,7 +946,9 @@ def verify_chip(manifest: dict) -> None:
             "source_start",
             "source_end",
             "source_strand",
-            "source_candidate_count",
+            "source_coordinate_count",
+            "source_bed_record_count",
+            "source_coordinates_unique",
             "source_peak_accession",
             "source_peak_line",
             "source_peak_start",
@@ -957,8 +1026,15 @@ def verify_chip(manifest: dict) -> None:
         ):
             raise AssertionError("ChIP source coordinate sequence differs")
         candidates = candidate_cache[row.source_peak_accession][row.sequence]
-        if len(candidates) != row.source_candidate_count:
-            raise AssertionError("ChIP source candidate count differs")
+        coordinate_count = len(
+            {candidate[:4] for candidate in candidates}
+        )
+        if (
+            len(candidates) != row.source_bed_record_count
+            or coordinate_count != row.source_coordinate_count
+            or row.source_coordinates_unique != (coordinate_count == 1)
+        ):
+            raise AssertionError("ChIP source multiplicity differs")
         expected_candidates = [
             candidate[:4] + candidate[4:]
             for candidate in candidates
@@ -968,6 +1044,133 @@ def verify_chip(manifest: dict) -> None:
         ]
         if actual_candidates != expected_candidates:
             raise AssertionError("ChIP source candidate sidecar differs")
+
+    positive_unions = {
+        factor: merge_peak_lines(
+            bed_cache[record["accession"]]
+        )
+        for factor, record in peak_sources["positive_files"].items()
+    }
+    expected_overlap = np.asarray(
+        [
+            (
+                row.label == 0
+                and interval_overlaps(
+                    positive_unions[row.factor],
+                    row.source_chrom,
+                    int(row.source_start),
+                    int(row.source_end),
+                )
+            )
+            for row in data.itertuples(index=False)
+        ]
+    )
+    assert_array_equal(
+        data["negative_overlaps_positive_peak"],
+        expected_overlap,
+        "ChIP negative/positive-peak overlap flags",
+    )
+    expected_components = interval_component_ids(
+        data,
+        "factor",
+        "source_chrom",
+        "source_start",
+        "source_end",
+    )
+    assert_array_equal(
+        data["interval_component_id"],
+        expected_components,
+        "ChIP interval components",
+    )
+    expected_sequence_leakage = (
+        data.groupby("sequence_group_id")["split"].transform("nunique").gt(1)
+    )
+    expected_component_leakage = (
+        data.groupby("interval_component_id")["split"]
+        .transform("nunique")
+        .gt(1)
+    )
+    assert_array_equal(
+        data["archive_sequence_split_leakage"],
+        expected_sequence_leakage,
+        "ChIP archive sequence leakage",
+    )
+    assert_array_equal(
+        data["archive_interval_component_split_leakage"],
+        expected_component_leakage,
+        "ChIP archive interval-component leakage",
+    )
+
+    evaluation_contract = manifest["contracts"]["tasks"]["chip-seq"][
+        "evaluation_view"
+    ]
+    corrected = pd.read_parquet(
+        ROOT / "chip-seq" / evaluation_contract["path"]
+    )
+    expected_corrected = data[~expected_overlap].reset_index(drop=True)
+    expected_corrected.insert(1, "archive_split", expected_corrected["split"])
+    expected_corrected["split"] = grouped_stratified_splits(
+        expected_corrected,
+        evaluation_contract["group_column"],
+        evaluation_contract["stratification_columns"],
+        evaluation_contract["split_fractions"],
+        evaluation_contract["seed"],
+    )
+    pd.testing.assert_frame_equal(
+        corrected,
+        expected_corrected,
+        check_exact=True,
+    )
+    for factor, factor_rows in corrected.groupby("factor"):
+        intervals = (
+            factor_rows[
+                ["source_chrom", "source_start", "source_end", "split"]
+            ]
+            .drop_duplicates()
+            .sort_values(["source_chrom", "source_start", "source_end"])
+        )
+        for chrom, chrom_rows in intervals.groupby("source_chrom"):
+            active = []
+            for row in chrom_rows.itertuples(index=False):
+                active = [
+                    interval
+                    for interval in active
+                    if interval[0] > row.source_start
+                ]
+                if any(split != row.split for _, split in active):
+                    raise AssertionError(
+                        f"ChIP corrected split overlaps for {factor} {chrom}"
+                    )
+                active.append((row.source_end, row.split))
+    if (
+        len(corrected) != evaluation_contract["rows"]
+        or expected_overlap.sum()
+        != evaluation_contract[
+            "excluded_negative_positive_peak_overlaps"
+        ]
+        or data.loc[expected_overlap].groupby("factor").size().to_dict()
+        != evaluation_contract["excluded_by_factor"]
+        or data["interval_component_id"].nunique()
+        != evaluation_contract["archive_interval_components"]
+        or data.loc[
+            data["archive_interval_component_split_leakage"],
+            "interval_component_id",
+        ].nunique()
+        != evaluation_contract["archive_leaking_components"]
+        or data["archive_interval_component_split_leakage"].sum()
+        != evaluation_contract["archive_component_leakage_rows"]
+        or corrected["split"].value_counts().to_dict()
+        != evaluation_contract["split_rows"]
+        or (data["source_bed_record_count"] > 1).sum()
+        != manifest["contracts"]["tasks"]["chip-seq"][
+            "coordinate_multiplicity"
+        ]["rows_with_multiple_bed_records"]
+        or (data["source_coordinate_count"] > 1).sum()
+        != manifest["contracts"]["tasks"]["chip-seq"][
+            "coordinate_multiplicity"
+        ]["rows_with_multiple_coordinate_tuples"]
+    ):
+        raise AssertionError("ChIP corrected view counts differ")
 
     source_loci = data[
         [
@@ -1120,7 +1323,10 @@ def verify_chip(manifest: dict) -> None:
             raise AssertionError("ChIP hg38 match flag differs")
         if row.hg38_sequence_edit_distance != edit_distance(row.sequence, sequence):
             raise AssertionError("ChIP hg38 edit distance differs")
-    print("ChIP-seq: order, archived values, published peaks, and hg38 sequences match")
+    print(
+        "ChIP-seq: archive parity, BED/coordinate multiplicity, contaminated "
+        "negatives, interval components, corrected split, and hg38 sequences match"
+    )
 
 
 def cagi_sources() -> dict[str, tuple[float, float]]:
@@ -1812,7 +2018,14 @@ def verify_insert(contract: dict) -> None:
                 onehot_to_sequences(source[f"X_{source_split}"][:]),
                 "INSERT sequences",
             )
-            assert_array_equal(rows["label"], np.log1p(targets[:, 0]), "INSERT label")
+            expected_label = np.log(
+                targets[:, 0] + np.float32(1)
+            ).astype(np.float32)
+            if not np.array_equal(
+                rows["label"].to_numpy(np.float32).view(np.uint32),
+                expected_label.view(np.uint32),
+            ):
+                raise AssertionError("INSERT evaluator label bits differ")
             assert_array_equal(rows["raw_total_rna"], targets[:, 0], "INSERT raw target")
             assert_array_equal(
                 rows["aux_target_run_on_rna"], targets[:, 1], "INSERT run-on target"
@@ -1887,11 +2100,44 @@ def verify_insert(contract: dict) -> None:
     if offset != len(data):
         raise AssertionError("INSERT parquet has unexpected trailing rows")
     source_contract = contract["source_provenance"]
+    evaluator_label = contract["evaluator_label"]
+    prior_log1p = np.log1p(
+        data["raw_total_rna"].to_numpy(np.float32)
+    ).astype(np.float32)
+    current_label = data["label"].to_numpy(np.float32)
+    different_bits = (
+        prior_log1p.view(np.uint32) != current_label.view(np.uint32)
+    )
     coordinate_spans = (
         data.loc[data["coordinates_available"], "end"].astype(np.int64)
         - data.loc[data["coordinates_available"], "start"].astype(np.int64)
     )
-    leaking = data[data["split_leakage"]]
+    leaking = data[data["archive_locus_split_leakage"]]
+    archive_rule = contract["archive_split_rule"]
+    expected_archive_split = pd.Series(
+        "train",
+        index=provenance.index,
+        dtype="string",
+    )
+    for _, source_class in provenance.groupby(
+        "class",
+        dropna=False,
+        sort=False,
+    ):
+        source_indices = source_class.index.to_numpy()
+        holdout = math.ceil(len(source_indices) / 10)
+        expected_archive_split.loc[source_indices[:holdout]] = "test"
+        expected_archive_split.loc[
+            source_indices[holdout : 2 * holdout]
+        ] = "val"
+    expected_archive_split.loc[
+        provenance["window"].eq(archive_rule["train_only_window"])
+    ] = "train"
+    assert_array_equal(
+        data["split"],
+        expected_archive_split.iloc[data["source_index"]].to_numpy(),
+        "INSERT recovered archive split",
+    )
     if (
         data["coordinates_available"].sum()
         != source_contract["rows_with_coordinates"]
@@ -1905,15 +2151,64 @@ def verify_insert(contract: dict) -> None:
         != source_contract["source_intervals_spanning_173_nt"]
         or len(leaking) != 848
         or leaking["locus_group_id"].nunique() != 424
+        or data["split"].value_counts().to_dict()
+        != archive_rule["archive_split_rows"]
+        or data["source_window"].eq(
+            archive_rule["train_only_window"]
+        ).sum()
+        != archive_rule["train_only_window_rows"]
+        or different_bits.sum()
+        != evaluator_label["prior_log1p_different_rows"]
+        or not np.isclose(
+            np.max(np.abs(prior_log1p - current_label)),
+            evaluator_label["maximum_absolute_difference_from_log1p"],
+            rtol=0,
+            atol=0,
+        )
     ):
         raise AssertionError("INSERT provenance or split-group counts differ")
+
+    evaluation_contract = contract["evaluation_view"]
+    corrected = pd.read_parquet(
+        ROOT / "insert-seq" / evaluation_contract["path"]
+    )
+    expected_corrected = data.copy()
+    expected_corrected.insert(1, "archive_split", expected_corrected["split"])
+    expected_corrected["split"] = grouped_stratified_splits(
+        expected_corrected,
+        evaluation_contract["group_column"],
+        evaluation_contract["stratification_columns"],
+        evaluation_contract["split_fractions"],
+        evaluation_contract["seed"],
+    )
+    pd.testing.assert_frame_equal(
+        corrected,
+        expected_corrected,
+        check_exact=True,
+    )
+    if corrected.groupby("locus_group_id")["split"].nunique().max() != 1:
+        raise AssertionError("INSERT corrected split leaks locus groups")
+    if (
+        corrected["split"].value_counts().to_dict()
+        != evaluation_contract["split_rows"]
+    ):
+        raise AssertionError("INSERT corrected split counts differ")
+    for _, stratum in corrected.groupby(
+        evaluation_contract["stratification_columns"],
+        dropna=False,
+    ):
+        if (
+            stratum["locus_group_id"].nunique() >= 3
+            and stratum["split"].nunique() != 3
+        ):
+            raise AssertionError("INSERT feasible stratum lacks a corrected split")
     print(
-        "INSERT-seq: archive order/targets, Supplementary Table 2 provenance, "
-        "mm10 coordinates, synthetic controls, and split groups match"
+        "INSERT-seq: bit-exact evaluator targets, recovered archive split, "
+        "Supplementary Table 2 provenance, and corrected grouped split match"
     )
 
 
-def verify_eclip() -> None:
+def verify_eclip(contract: dict) -> None:
     data = pd.read_parquet(ROOT / "eclip-seq/data.parquet")
     hg38 = Fasta(
         str(ROOT / "reference_data/hg38.fa"),
@@ -1921,6 +2216,8 @@ def verify_eclip() -> None:
         sequence_always_upper=True,
     )
     offset = 0
+    maximum_structure_sum_error = 0.0
+    minimum_structure_probability = 1.0
     for source_path in sorted((ROOT / "eclip-seq/input_data").glob("*.h5")):
         rbp = source_path.stem.removesuffix("_K562_200")
         if sha256(source_path) != sha256(
@@ -1937,6 +2234,27 @@ def verify_eclip() -> None:
                     source[f"X_{source_split}"][:, :4, :].transpose(0, 2, 1)
                 )
                 labels = source[f"Y_{source_split}"][:, 0]
+                structure = source[f"X_{source_split}"][:, 4:9, :]
+                maximum_structure_sum_error = max(
+                    maximum_structure_sum_error,
+                    float(
+                        np.max(
+                            np.abs(
+                                structure.astype(np.float64).sum(axis=1)
+                                - 1
+                            )
+                        )
+                    ),
+                )
+                minimum_structure_probability = min(
+                    minimum_structure_probability,
+                    float(structure.min()),
+                )
+                if (
+                    structure.min() < -1.1e-4
+                    or structure.max() > 1.0001
+                ):
+                    raise AssertionError("eCLIP structure channel range differs")
                 count = len(labels)
                 rows = data.iloc[offset : offset + count]
                 assert_array_equal(rows["sequence"], sequences, "eCLIP sequences")
@@ -1949,6 +2267,33 @@ def verify_eclip() -> None:
                 offset += count
     if offset != len(data):
         raise AssertionError("eCLIP parquet has unexpected trailing rows")
+    structure_contract = contract["structure_channels"]
+    if (
+        structure_contract["names"]
+        != [
+            "paired",
+            "hairpin",
+            "internal_loop",
+            "multiloop",
+            "external",
+        ]
+        or structure_contract["seed"] != 247
+        or maximum_structure_sum_error
+        > structure_contract["maximum_sum_error"]
+        or not np.isclose(
+            maximum_structure_sum_error,
+            structure_contract["observed_maximum_sum_error"],
+            rtol=0,
+            atol=0,
+        )
+        or not np.isclose(
+            minimum_structure_probability,
+            structure_contract["observed_minimum_probability"],
+            rtol=0,
+            atol=0,
+        )
+    ):
+        raise AssertionError("eCLIP NeuralBinder channel contract differs")
     sequences = data["sequence"].drop_duplicates().tolist()
     query_path = (
         ROOT / "eclip-seq/processed_data/coordinate_recovery/queries-hg38.fa"
@@ -2025,7 +2370,92 @@ def verify_eclip() -> None:
     ).itertuples(index=False):
         if extract_sequence(hg38, row.chrom, row.start, row.end, row.strand) != row.sequence:
             raise AssertionError("eCLIP coordinate sequence differs")
-    print("eCLIP: ordered archive values and selected hg38 coordinates match")
+    expected_components = interval_component_ids(
+        data,
+        "rbp",
+        "chrom",
+        "start",
+        "end",
+    )
+    assert_array_equal(
+        data["interval_component_id"],
+        expected_components,
+        "eCLIP interval components",
+    )
+    exact_leakage = (
+        data.groupby("locus_group_id")["split"].transform("nunique").gt(1)
+    )
+    component_leakage = (
+        data.groupby("interval_component_id")["split"]
+        .transform("nunique")
+        .gt(1)
+    )
+    assert_array_equal(
+        data["archive_exact_locus_split_leakage"],
+        exact_leakage,
+        "eCLIP archive exact-locus leakage",
+    )
+    assert_array_equal(
+        data["archive_interval_component_split_leakage"],
+        component_leakage,
+        "eCLIP archive component leakage",
+    )
+    evaluation_contract = contract["evaluation_view"]
+    corrected = pd.read_parquet(
+        ROOT / "eclip-seq" / evaluation_contract["path"]
+    )
+    expected_corrected = data.copy()
+    expected_corrected.insert(1, "archive_split", expected_corrected["split"])
+    expected_corrected["split"] = grouped_stratified_splits(
+        expected_corrected,
+        evaluation_contract["group_column"],
+        evaluation_contract["stratification_columns"],
+        evaluation_contract["split_fractions"],
+        evaluation_contract["seed"],
+    )
+    pd.testing.assert_frame_equal(
+        corrected,
+        expected_corrected,
+        check_exact=True,
+    )
+    for rbp, rbp_rows in corrected.groupby("rbp"):
+        intervals = (
+            rbp_rows[["chrom", "start", "end", "split"]]
+            .drop_duplicates()
+            .sort_values(["chrom", "start", "end"])
+        )
+        for chrom, chrom_rows in intervals.groupby("chrom"):
+            active = []
+            for row in chrom_rows.itertuples(index=False):
+                active = [
+                    interval for interval in active if interval[0] > row.start
+                ]
+                if any(split != row.split for _, split in active):
+                    raise AssertionError(
+                        f"eCLIP corrected split overlaps for {rbp} {chrom}"
+                    )
+                active.append((row.end, row.split))
+    if (
+        len(corrected) != evaluation_contract["rows"]
+        or data["interval_component_id"].nunique()
+        != evaluation_contract["archive_interval_components"]
+        or data.loc[
+            data["archive_interval_component_split_leakage"],
+            "interval_component_id",
+        ].nunique()
+        != evaluation_contract["archive_leaking_components"]
+        or data["archive_interval_component_split_leakage"].sum()
+        != evaluation_contract["archive_component_leakage_rows"]
+        or data["archive_exact_locus_split_leakage"].sum()
+        != evaluation_contract["archive_exact_locus_leakage_rows"]
+        or corrected["split"].value_counts().to_dict()
+        != evaluation_contract["split_rows"]
+    ):
+        raise AssertionError("eCLIP corrected view row count differs")
+    print(
+        "eCLIP: archive parity, NeuralBinder structure channels, selected "
+        "coordinates, interval components, and corrected split match"
+    )
 
 
 def main() -> None:
@@ -2041,7 +2471,7 @@ def main() -> None:
     verify_cagi(contracts["cagi-variant-effect"])
     verify_splicing(contracts["alternative-splicing"])
     verify_insert(contracts["insert-seq"])
-    verify_eclip()
+    verify_eclip(contracts["eclip-seq"])
 
 
 if __name__ == "__main__":
